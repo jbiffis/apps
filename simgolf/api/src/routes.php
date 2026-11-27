@@ -431,13 +431,25 @@ return [
         $stmt = $db->prepare("UPDATE closest_to_pin SET won = true WHERE id = ?");
         $stmt->execute([$winner['id']]);
 
-        // Record prize winning
-        $stmt = $db->prepare("
-            INSERT INTO prize_winnings (player_id, round_id, tournament_id, season_id, type, amount, description)
-            VALUES (?, ?, ?, ?, 'ctp', ?, ?)
-        ");
+        // Record prize winning (update in place if this round's CTP was already
+        // awarded — e.g. the prize amount changed — rather than double-paying it)
         $desc = "Round {$round['round_number']} - Closest to the Pin";
-        $stmt->execute([$winner['player_id'], $roundId, $round['tournament_id'], $round['season_id'], $round['ctp_prize_amount'], $desc]);
+        $stmt = $db->prepare("SELECT id FROM prize_winnings WHERE round_id = ? AND type = 'ctp'");
+        $stmt->execute([$roundId]);
+        $existingId = $stmt->fetchColumn();
+
+        if ($existingId) {
+            $stmt = $db->prepare("
+                UPDATE prize_winnings SET player_id = ?, amount = ?, description = ? WHERE id = ?
+            ");
+            $stmt->execute([$winner['player_id'], $round['ctp_prize_amount'], $desc, $existingId]);
+        } else {
+            $stmt = $db->prepare("
+                INSERT INTO prize_winnings (player_id, round_id, tournament_id, season_id, type, amount, description)
+                VALUES (?, ?, ?, ?, 'ctp', ?, ?)
+            ");
+            $stmt->execute([$winner['player_id'], $roundId, $round['tournament_id'], $round['season_id'], $round['ctp_prize_amount'], $desc]);
+        }
 
         return ['winner' => $winner, 'amount' => $round['ctp_prize_amount']];
     },
