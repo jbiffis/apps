@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, type Season, type Round, type Hole } from '../api'
+import { api, type Season, type Round, type Hole, type Player } from '../api'
 import { HandicapSetup } from '../components/HandicapSetup'
 import styles from './AdminPage.module.css'
 
@@ -36,6 +36,16 @@ export function AdminPage() {
   const [formCtpHole, setFormCtpHole] = useState('')
   const [formCtpYardage, setFormCtpYardage] = useState('')
   const [tournaments, setTournaments] = useState<Array<{ id: number; number: number; name: string }>>([])
+
+  // Manual prize form
+  const [players, setPlayers] = useState<Player[]>([])
+  const [showPrizeForm, setShowPrizeForm] = useState(false)
+  const [prizePlayerId, setPrizePlayerId] = useState('')
+  const [prizeRoundId, setPrizeRoundId] = useState('')
+  const [prizeAmount, setPrizeAmount] = useState('')
+  const [prizeDescription, setPrizeDescription] = useState('')
+  const [prizeBusy, setPrizeBusy] = useState(false)
+  const [prizeError, setPrizeError] = useState('')
 
   async function loadSeasons() {
     const s = await api.get<Season[]>('/seasons')
@@ -79,6 +89,7 @@ export function AdminPage() {
   }
 
   useEffect(() => {
+    api.get<Player[]>('/players').then(setPlayers).catch(() => {})
     Promise.all([loadSeasons(), loadCourses()]).then(([s]) => {
       if (s.length > 0) {
         const latest = s[0]
@@ -187,6 +198,44 @@ export function AdminPage() {
     } catch { setMsg('Error creating round.') }
   }
 
+  function openPrizeForm() {
+    setPrizePlayerId(players[0] ? String(players[0].id) : '')
+    setPrizeRoundId('')
+    setPrizeAmount('')
+    setPrizeDescription('')
+    setPrizeError('')
+    setShowPrizeForm(true)
+  }
+
+  async function createPrize() {
+    if (prizeBusy || !seasonId) return
+    const amount = Number(prizeAmount)
+    if (!prizePlayerId || !Number.isFinite(amount) || amount <= 0 || !prizeDescription.trim()) {
+      setPrizeError('Choose a player, an amount greater than 0, and a description.')
+      return
+    }
+    setPrizeBusy(true)
+    setPrizeError('')
+    setMsg('')
+    try {
+      const round = prizeRoundId ? rounds.find(r => r.id === Number(prizeRoundId)) : undefined
+      await api.post('/prize-winnings', {
+        player_id: Number(prizePlayerId),
+        season_id: seasonId,
+        round_id: round ? round.id : null,
+        tournament_id: round ? round.tournament_id : null,
+        amount,
+        description: prizeDescription.trim(),
+      })
+      setShowPrizeForm(false)
+      setMsg('Prize added!')
+    } catch (error) {
+      setPrizeError(error instanceof Error ? error.message : 'Error adding prize. Please try again.')
+    } finally {
+      setPrizeBusy(false)
+    }
+  }
+
   const practiceRounds = rounds.filter(r => r.is_practice).sort((a, b) => a.round_number - b.round_number)
   const tournamentRounds = rounds.filter(r => !r.is_practice).sort((a, b) => a.round_number - b.round_number)
   const editingSeason = seasons.find(s => s.id === editingSeasonId)
@@ -264,6 +313,11 @@ export function AdminPage() {
           {seasons.length > 0 && courses.length > 0 && (
             <button className={styles.btnCreate} disabled={seasonBusy} onClick={() => setShowRoundForm(v => !v)}>
               + Round
+            </button>
+          )}
+          {seasonId !== null && players.length > 0 && (
+            <button className={styles.btnCreate} disabled={seasonBusy} onClick={() => (showPrizeForm ? setShowPrizeForm(false) : openPrizeForm())}>
+              + Prize
             </button>
           )}
         </div>
@@ -388,6 +442,45 @@ export function AdminPage() {
           <div className={styles.formActions}>
             <button className={styles.btnPrimary} disabled={seasonBusy || loading} onClick={createRound}>Create Round</button>
             <button className={styles.btnSecondary} onClick={() => setShowRoundForm(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {/* Add manual prize form */}
+      {showPrizeForm && seasonId !== null && (
+        <div className={styles.formCard}>
+          <h2 className={styles.formTitle}>Add Prize</h2>
+          <div className={styles.formGrid}>
+            <label className={styles.label}>
+              Player
+              <select className={styles.select} value={prizePlayerId} onChange={e => setPrizePlayerId(e.target.value)}>
+                {players.map(pl => <option key={pl.id} value={pl.id}>{pl.name}</option>)}
+              </select>
+            </label>
+            <label className={styles.label}>
+              Round (optional)
+              <select className={styles.select} value={prizeRoundId} onChange={e => setPrizeRoundId(e.target.value)}>
+                <option value="">— season only —</option>
+                {rounds.map(r => {
+                  const tNum = tournaments.find(t => t.id === r.tournament_id)?.number
+                  const label = r.is_practice ? 'Practice' : `T${tNum ?? '?'}`
+                  return <option key={r.id} value={r.id}>{label} Rd {r.round_number} — {r.course_name} · {r.nine} ({r.played_date})</option>
+                })}
+              </select>
+            </label>
+            <label className={styles.label}>
+              Amount ($)
+              <input type="number" min={0.01} step={0.01} className={styles.input} value={prizeAmount} onChange={e => setPrizeAmount(e.target.value)} placeholder="e.g. 40" />
+            </label>
+            <label className={styles.label}>
+              Description
+              <input type="text" className={styles.input} value={prizeDescription} onChange={e => setPrizeDescription(e.target.value)} placeholder="e.g. Practice 1 winner" maxLength={255} />
+            </label>
+          </div>
+          {prizeError && <p className={styles.errorMsg} role="alert">{prizeError}</p>}
+          <div className={styles.formActions}>
+            <button className={styles.btnPrimary} disabled={prizeBusy} onClick={createPrize}>{prizeBusy ? 'Saving…' : 'Add Prize'}</button>
+            <button className={styles.btnSecondary} disabled={prizeBusy} onClick={() => setShowPrizeForm(false)}>Cancel</button>
           </div>
         </div>
       )}
