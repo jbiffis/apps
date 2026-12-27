@@ -22,9 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.Base64;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -172,16 +170,14 @@ public class LoggedEventService {
         return hydrate(List.of(e)).get(0);
     }
 
-    /** Today's entries for the home feed, oldest → newest, capped. */
+    /** Today's entries for the home feed, newest first, capped. */
     @Transactional(readOnly = true)
     public List<LoggedEventView> today(int max) {
         UUID userId = CurrentUser.id();
         OffsetDateTime now = OffsetDateTime.now();
         OffsetDateTime startOfDay = now.toLocalDate().atStartOfDay(now.getOffset()).toOffsetDateTime();
         List<LoggedEvent> rows = events.findScoped(userId, startOfDay, now, null, true, null, null, PageRequest.of(0, max));
-        List<LoggedEventView> views = new ArrayList<>(hydrate(rows));
-        views.sort(Comparator.comparing(LoggedEventView::occurredAt)); // oldest first
-        return views;
+        return hydrate(rows);
     }
 
     // ---------- delete / restore ----------

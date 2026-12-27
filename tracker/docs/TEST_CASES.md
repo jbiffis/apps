@@ -167,7 +167,7 @@ reseeded by V7; same for `jeremy@biffis.com`). Both seeded rows have
 
 ### TC-4.4 Home aggregates
 - `GET /home/hero` → 3 cards (medication/water/sleep) with correct progress for the caller's *own* data.
-- `GET /home/today` → today's entries for the caller only, oldest→newest, max 10.
+- `GET /home/today` → today's entries for the caller only, newest first, max 10.
 
 ### TC-4.5 Delete
 - `DELETE /logged-events/{id}` for own event → `204`, gone on next read. Another user's id → `404`.
