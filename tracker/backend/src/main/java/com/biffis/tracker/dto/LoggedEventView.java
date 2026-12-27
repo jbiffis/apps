@@ -17,6 +17,11 @@ public record LoggedEventView(
     public record EventTypeRef(String slug, String name) {
     }
 
-    public record OptionView(String property, JsonNode value) {
+    /**
+     * {@code propertyId} identifies the field unambiguously (a removed field's
+     * name can be reused); {@code presetSlug} lets the client format units even
+     * when the field has since been removed from the catalog.
+     */
+    public record OptionView(UUID propertyId, String property, String presetSlug, JsonNode value) {
     }
 }

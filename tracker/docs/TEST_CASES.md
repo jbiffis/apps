@@ -243,6 +243,12 @@ Backend cases live in `CatalogControllerTest` (run with the suite). The rest are
 - Tapping a tray item restores it (`{hidden:false}`) back into the grid.
 - **Done** persists the current order via `{sortOrder:i}` and exits. Reload: grid + hidden state match what was set. Hidden trackers also remain manageable per-leaf in the **Me** tab.
 
+### TC-CT.9 Edit a tracker (UI)
+- Pencil on a tracker's entry screen, or next to it in the **Me** tab → edit form with current name, icon and fields. No pencil on Weight / Height.
+- Add a field and save → returns to where you were; the field is on the entry screen for new entries, for both users.
+- Open an entry logged before the field existed → number/toggle fields show "Not recorded · Add"; Update without touching them adds no value, even if the field is required.
+- Remove a field → gone from the entry screen; History still shows its value on past entries, including after one is edited.
+
 ---
 
 ## Deploy verification (prod) — run after every deploy

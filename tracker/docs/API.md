@@ -112,9 +112,33 @@ Request:
 - `parentSlug` optional — omit/null for a top-level type; unknown slug → 404.
 - `isCategory: true` makes a grouping node (no `properties`); leaves omit it / pass `false`.
 - `colorClass` and `audience` optional (`audience` defaults `"all"`); the create UI doesn't set `colorClass` today.
-- The slug is derived from `name`; a collision → `409 conflict` (the UI surfaces this inline).
+- The slug is derived from `name`. A name already in use → `409 conflict` (the UI surfaces this inline). If only the slug is held, by a tracker that has since been renamed, the new one gets a `-2` suffix.
 
 Response 201: the created event type with properties hydrated.
+
+### `PUT /event-types/{id}`
+Edit a tracker's name, icon and fields. Any authenticated user may edit any tracker, built-in or user-created; the change is visible to everyone. Categories and the Weight / Height trackers (BMI is derived from them) return 403 — event types carry an `editable` flag so the UI can tell.
+
+Request:
+```json
+{
+  "name": "Aleve",
+  "icon": "Pill",
+  "properties": [
+    { "id": "…", "name": "Dose", "required": true },
+    { "name": "Reason", "presetSlug": "text-short", "required": false }
+  ],
+  "removedPropertyIds": ["…"]
+}
+```
+
+- `properties` are in display order. With an `id` = update that field (its preset can't change; `presetSlug` is ignored); without = add a new field.
+- A field is removed only if listed in `removedPropertyIds`. An active field in neither list is kept, after the listed ones.
+- Removed fields are archived: past entries keep and still show their values, and the name can be reused.
+- The slug never changes, even on rename.
+- 409 if the name belongs to another event type, two fields share a name, or a listed `id` is no longer an active field of this tracker.
+
+Response 200: the updated event type with properties hydrated.
 
 ### `DELETE /event-types/{id}`
 Only allowed if `is_seed = false` and `created_by = <caller>`. Otherwise 403.

@@ -155,7 +155,8 @@ export function dimensionIndex(catalogTree) {
  */
 export function optionFormatter(dimIndex, prefs) {
   return (eventTypeSlug, option) => {
-    const dim = dimIndex?.[eventTypeSlug]?.[option.property]
+    // The option's own preset also covers fields since removed from the catalog.
+    const dim = dimensionForPreset({ slug: option.presetSlug }) || dimIndex?.[eventTypeSlug]?.[option.property]
     if (dim) {
       const s = formatMeasurement(dim, unitFor(dim, prefs), option.value)
       if (s != null) return s

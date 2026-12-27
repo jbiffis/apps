@@ -22,6 +22,7 @@ public record EventTypeView(
         String audience,
         boolean isCategory,
         boolean isSeed,
+        boolean editable,
         int sortOrder,
         List<EventTypeView> children,
         List<EventPropertyView> properties) {

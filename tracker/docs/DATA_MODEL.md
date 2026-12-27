@@ -102,6 +102,9 @@ Fields shown on the entry screen for an event type.
 | `preset_id` | uuid | FK → `property_presets.id` |
 | `required` | bool | default false |
 | `sort_order` | int | within event_type |
+| `archived_at` | timestamptz | set when the field is removed from its tracker; null = active. Past entries still reference it |
+
+Unique `(event_type_id, name)` among active fields.
 
 ### `property_presets`
 
@@ -162,7 +165,7 @@ These are enforced **in the service layer** (not in the DB via RLS, since we use
 
 - `logged_events`, `logged_event_options`: every read/write filters by `user_id`. There is no `findAll()` exposed for these.
 - `users`: each user can read only their own row. Password hash never serialized to JSON.
-- `event_types`, `event_properties`, `property_presets`: readable by all authenticated users. Insertable by any authenticated user (new types/properties are shared for everyone). Deletable only by the creator and only when `is_seed = false`.
+- `event_types`, `event_properties`, `property_presets`: readable by all authenticated users. Insertable by any authenticated user (new types/properties are shared for everyone). Trackers are editable by any authenticated user, including built-in ones, except categories and Weight / Height. Event types are deletable only by the creator and only when `is_seed = false`.
 
 ## Audience filtering (UI default; not security)
 
