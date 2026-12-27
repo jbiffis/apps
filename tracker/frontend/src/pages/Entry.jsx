@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { api, ApiError } from '../api.js'
 import { useApi } from '../hooks/useApi.js'
 import { useNow } from '../hooks/useNow.js'
-import { doseWindow, dosingText, prescriptionsPath, whenLabel } from '../lib/prescriptions.js'
+import { amountText, doseWindow, dosingText, prescriptionsPath, whenLabel } from '../lib/prescriptions.js'
 import FieldRenderer from '../components/FieldRenderer.jsx'
 import TimeChips from '../components/TimeChips.jsx'
 import { Back, DynamicIcon, Pencil } from '../icons/index.jsx'
@@ -230,6 +230,7 @@ function PrescriptionNote({ prescription: p, now }) {
       )}
       <p className="mt-1 font-mono text-[10px] text-ink-3">
         {p.status.lastTakenAt ? `Last taken ${whenLabel(p.status.lastTakenAt, now)}` : 'No doses logged yet'}
+        {p.maxPerDay ? ` · ${p.status.takenLast24h} of ${amountText(p.maxPerDay, p.doseUnit)} in 24h` : ''}
       </p>
     </div>
   )

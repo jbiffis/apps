@@ -51,27 +51,27 @@ test('add a prescription, log a dose from its Home card, see the next window', a
 
   await page.goto('./')
   const card = page.getByRole('button', { name: `Log ${name}` })
-  await expect(card).toContainText('2 tablets every 4–6 hours, max 4 per day')
-  await expect(card).toContainText('Ready for first dose')
+  await expect(card).toContainText('Log first dose')
   await expect(page.locator('.qcard').filter({ hasText: 'Medication' })).toHaveCount(0)
 
   // The tracker had no dose field: one was added, pre-filled from the prescription.
   await card.click()
-  await expect(page.getByRole('note')).toContainText('No doses logged yet')
+  await expect(page.getByRole('note')).toContainText('2 tablets every 4–6 hours, max 4 per day')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(card).toContainText(/in (4h|3h 5\dm)/)
-  await expect(card).toContainText(/Next dose \d+:\d\d [AP]M.* – \d+:\d\d [AP]M/)
-  await expect(card).toContainText('(2 tablets) · 2 of 4 in 24h')
+  await expect(card).toContainText(/(4h|3h 5\dm)/)
+  await expect(card).toContainText(/Next \d+:\d\d [AP]M – \d+:\d\d [AP]M/)
 
   // A second dose is early: warned, not blocked, and reaches the daily max.
   await card.click()
   await expect(page.getByRole('note')).toContainText('Label allows the next dose at')
+  await expect(page.getByRole('note')).toContainText('2 of 4 tablets in 24h')
   await page.getByRole('button', { name: 'Save', exact: true }).click()
-  await expect(card).toContainText('Daily max of 4 tablets reached')
+  await expect(card).toContainText('Max reached')
 
   // Undo puts the window back.
   await page.getByRole('button', { name: 'Undo' }).click()
-  await expect(card).toContainText('2 of 4 in 24h')
+  await expect(card).not.toContainText('Max reached')
+  await expect(card).toContainText('Next')
 })
 
 test('fill in from label text, then confirm and edit', async ({ page }) => {

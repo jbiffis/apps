@@ -54,6 +54,7 @@ function durationText(ms) {
 /**
  * What to show for a current prescription at `now`. `state`:
  * wait (window not open) | open | late (window has closed; scheduled meds only).
+ * `headline` + `short` fit the small Home card; `detail` is the full sentence.
  * Wording states what the label allows, never that a dose is safe.
  */
 export function doseWindow(p, now = new Date()) {
@@ -64,9 +65,13 @@ export function doseWindow(p, now = new Date()) {
 
   if (opens && now < opens) {
     const at = whenLabel(opens, now)
+    // The countdown already says which day, unless it's more than a day off.
+    const soon = opens - now < 86400000
+    const span = ranged && soon ? `${timeLabel(opens)} – ${timeLabel(closes)}` : soon ? timeLabel(opens) : at
     return {
       state: 'wait',
-      headline: `in ${durationText(opens - now)}`,
+      headline: durationText(opens - now),
+      short: `${limitedByMax ? 'Max reached, next' : 'Next'} ${span}`,
       detail: `${p.asNeeded ? 'Available' : 'Next dose'} ${ranged
         ? `${dayKey(opens) === dayKey(closes) ? timeLabel(opens) : at} – ${whenLabel(closes, now)}`
         : `at ${at}`}`,
@@ -77,18 +82,19 @@ export function doseWindow(p, now = new Date()) {
   }
   const base = { reason: null, opens, progress: 1 }
   if (!opens) {
-    return { ...base, state: 'open', headline: p.asNeeded ? 'Available' : 'Ready for first dose', detail: 'No doses logged yet' }
+    return { ...base, state: 'open', headline: 'Ready', short: 'Log first dose', detail: 'No doses logged yet' }
   }
   if (closes && now < closes) {
-    return { ...base, state: 'open', headline: p.asNeeded ? 'Available now' : 'Due now', detail: `Window closes at ${whenLabel(closes, now)}` }
+    return { ...base, state: 'open', headline: p.asNeeded ? 'Ready' : 'Due now', short: `Until ${whenLabel(closes, now)}`, detail: `Window closes at ${whenLabel(closes, now)}` }
   }
   if (p.asNeeded || !closes) {
-    return { ...base, state: 'open', headline: 'Available now', detail: `Since ${whenLabel(opens, now)}` }
+    return { ...base, state: 'open', headline: 'Ready', short: `Since ${whenLabel(opens, now)}`, detail: `Since ${whenLabel(opens, now)}` }
   }
   return {
     ...base,
     state: ranged ? 'late' : 'open',
     headline: ranged ? 'Overdue' : 'Due now',
+    short: `Since ${whenLabel(ranged ? closes : opens, now)}`,
     detail: ranged ? `Window closed at ${whenLabel(closes, now)}` : `Since ${whenLabel(opens, now)}`,
   }
 }

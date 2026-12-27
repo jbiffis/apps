@@ -233,17 +233,10 @@ export default function Home() {
   return (
     <AppShell bar={bar} nav={<BottomNav active="home" onSelect={(k) => { if (k === 'log') openFab(); else if (k === 'me') navigate('/me'); else if (k === 'stats') navigate('/stats') }} />}>
       {/* Hero cards */}
-      {current.length > 0 && (
-        <section aria-label="Prescriptions" className="mb-2 space-y-2">
-          {current.map((p) => (
-            <PrescriptionCard key={p.id} prescription={p} now={now} onClick={() => logTracker(p.tracker.slug)} />
-          ))}
-          <button onClick={() => navigate('/prescriptions')} className="block w-full text-right font-mono text-[11px] text-accent">
-            Manage prescriptions →
-          </button>
-        </section>
-      )}
-      <section className={`grid gap-2 ${current.length ? 'grid-cols-2' : 'grid-cols-3'}`}>
+      <section className="grid grid-cols-3 gap-2">
+        {current.map((p) => (
+          <PrescriptionCard key={p.id} prescription={p} now={now} onClick={() => logTracker(p.tracker.slug)} />
+        ))}
         {cardsReady ? cards.map((c, i) => (
           <HeroCard key={c.eventTypeSlug} card={c} primary={!current.length && (c.primary ?? i === 0)} onClick={() => logTracker(c.eventTypeSlug)} />
         )) : !hero.error && <CardSkeleton />}
