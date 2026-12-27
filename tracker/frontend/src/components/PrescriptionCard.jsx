@@ -13,7 +13,7 @@ export default function PrescriptionCard({ prescription: p, now, onClick }) {
     <button
       onClick={onClick}
       aria-label={`Log ${p.tracker.name}`}
-      className={`qcard flex w-full min-w-0 flex-col justify-between text-left ${solid ? 'qcard-primary' : ''}`}
+      className={`qcard flex flex-col justify-between text-left ${solid ? 'qcard-primary' : ''}`}
       style={w.state === 'late' ? { background: 'var(--warn)' } : undefined}
     >
       <div className="flex w-full items-start justify-between gap-1">

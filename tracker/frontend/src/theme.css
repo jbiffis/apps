@@ -76,6 +76,21 @@
     @apply rounded-qcard bg-surface border border-line p-3;
     min-height: 148px;
   }
+  /* Home's hero cards: three fit across, more scroll sideways. Runs to the
+     screen edges (cancelling AppShell's 18px padding) so the next card peeks in;
+     the vertical padding keeps the primary card's shadow from being clipped. */
+  .hero-row {
+    @apply -mx-[18px] -mb-5 flex snap-x gap-2 overflow-x-auto px-[18px] pb-5;
+    scroll-padding-inline: 18px;
+    scrollbar-width: none;
+  }
+  .hero-row::-webkit-scrollbar {
+    display: none;
+  }
+  .hero-row > * {
+    @apply shrink-0 snap-start;
+    width: calc((100% - 1rem) / 3);
+  }
   .qcard-primary {
     background: linear-gradient(160deg, var(--accent), var(--accent-deep));
     color: #fff;
