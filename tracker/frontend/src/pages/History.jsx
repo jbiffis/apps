@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api.js'
+import { getUser } from '../auth.js'
 import { useApi } from '../hooks/useApi.js'
 import { flattenLeaves } from '../lib/catalog.js'
 import { dimensionIndex, optionFormatter } from '../lib/units.js'
@@ -10,37 +11,68 @@ import { Back, Close, DynamicIcon } from '../icons/index.jsx'
 const WINDOW_DAYS = 30
 const PAGE = 100
 
+// List state kept while an entry is being edited, so coming back lands on the
+// same spot instead of the top of page one. In memory only, tied to the user
+// who was looking at it, and dropped as soon as it's been used.
+let resume = null
+
+const newestFirst = (a, b) => new Date(b.occurredAt) - new Date(a.occurredAt)
+
 export default function History() {
   const navigate = useNavigate()
   const [selected, setSelected] = useState(null)
-  const [events, setEvents] = useState([])
-  const [cursor, setCursor] = useState(null)
-  const [loading, setLoading] = useState(true)
+  const [resumed] = useState(() => (resume && resume.user === getUser()?.email ? resume : null))
+  const [events, setEvents] = useState(resumed?.events ?? [])
+  const [cursor, setCursor] = useState(resumed?.cursor ?? null)
+  const [loading, setLoading] = useState(!resumed)
   const [loadingMore, setLoadingMore] = useState(false)
 
   // Fix the query window once at mount (lazy initializer) so the base path is
   // stable; pages are appended via the keyset cursor.
   const [basePath] = useState(() => {
+    if (resumed) return resumed.basePath
     const to = new Date()
     const from = new Date(Date.now() - WINDOW_DAYS * 86400000)
     return `/logged-events?from=${from.toISOString()}&to=${to.toISOString()}&limit=${PAGE}`
   })
 
+  useLayoutEffect(() => {
+    if (resumed) window.scrollTo(0, resumed.scrollY)
+  }, [resumed])
+
   useEffect(() => {
+    resume = null
     let alive = true
+    if (resumed) {
+      // Only the edited entry can have changed; its time may have, so re-sort.
+      api.get(`/logged-events/${resumed.editedId}`)
+        .then((e) => { if (alive) setEvents((prev) => prev.map((x) => (x.id === e.id ? e : x)).sort(newestFirst)) })
+        .catch(() => { /* keep showing what we had */ })
+      return () => { alive = false }
+    }
     api.get(basePath)
       .then((r) => { if (!alive) return; setEvents(r.events || []); setCursor(r.nextCursor || null) })
       .catch(() => { /* surfaced as empty state */ })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
-  }, [basePath])
+  }, [basePath, resumed])
+
+  function editEntry(e) {
+    resume = { user: getUser()?.email, events, cursor, basePath, editedId: e.id, scrollY: window.scrollY }
+    navigate(`/log/${e.eventType.slug}?edit=${e.id}`, { state: { from: 'history' } })
+    window.scrollTo(0, 0)
+  }
 
   async function loadMore() {
     if (!cursor || loadingMore) return
     setLoadingMore(true)
     try {
       const r = await api.get(`${basePath}&cursor=${encodeURIComponent(cursor)}`)
-      setEvents((prev) => [...prev, ...(r.events || [])])
+      // An entry whose time was just edited can also turn up in a later page.
+      setEvents((prev) => {
+        const seen = new Set(prev.map((e) => e.id))
+        return [...prev, ...(r.events || []).filter((e) => !seen.has(e.id))].sort(newestFirst)
+      })
       setCursor(r.nextCursor || null)
     } catch {
       /* keep cursor so the user can retry */
@@ -141,6 +173,7 @@ export default function History() {
           entry={selected}
           icon={iconBySlug[selected.eventType?.slug]}
           formatValue={(o) => formatOption(selected.eventType?.slug, o)}
+          onEdit={() => editEntry(selected)}
           onClose={() => setSelected(null)}
         />
       )}
@@ -148,8 +181,7 @@ export default function History() {
   )
 }
 
-function EntryDetail({ entry, icon, formatValue, onClose }) {
-  const d = new Date(entry.occurredAt)
+function EntryDetail({ entry, icon, formatValue, onEdit, onClose }) {
   return (
     <div className="fixed inset-0 z-30 mx-auto max-w-[480px]" role="dialog" aria-modal="true" aria-label="Entry detail">
       <button aria-label="Close" onClick={onClose} className="absolute inset-0 h-full w-full bg-black/40" />
@@ -162,7 +194,7 @@ function EntryDetail({ entry, icon, formatValue, onClose }) {
           <div className="flex-1">
             <h2 className="font-display text-[20px] font-extrabold text-ink">{entry.eventType?.name || entry.eventType?.slug}</h2>
             <p className="font-mono text-[11px] text-ink-3">
-              {dayHeading(entry.occurredAt)} · {d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+              {dayHeading(entry.occurredAt)} · {timeLabel(entry.occurredAt)}
             </p>
           </div>
           <button onClick={onClose} aria-label="Close"
@@ -190,6 +222,11 @@ function EntryDetail({ entry, icon, formatValue, onClose }) {
             <p className="font-body text-[13px] text-ink">{entry.note}</p>
           </div>
         )}
+
+        <button onClick={onEdit}
+          className="mt-4 w-full rounded-[14px] border border-line bg-bg px-4 py-3 font-display text-[14px] font-bold text-ink">
+          Edit entry
+        </button>
       </div>
     </div>
   )

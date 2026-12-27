@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api.js'
 import { useApi } from '../hooks/useApi.js'
 import FieldRenderer from '../components/FieldRenderer.jsx'
@@ -30,6 +30,7 @@ function hasValue(p, v) {
 export default function Entry() {
   const { slug } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const [params] = useSearchParams()
   const editId = params.get('edit')
   const { data: type, loading, error } = useApi(`/event-types/${slug}`)
@@ -99,7 +100,9 @@ export default function Entry() {
     try {
       if (editId) {
         await api.put(`/logged-events/${editId}`, body)
-        navigate('/', { replace: true, state: { saved: { name: type?.name || 'Entry', verb: 'Updated', undoable: false } } })
+        // Opened from History → back to it (it restores its place in the list).
+        if (location.state?.from === 'history') navigate(-1)
+        else navigate('/', { replace: true, state: { saved: { name: type?.name || 'Entry', verb: 'Updated', undoable: false } } })
       } else if (another) {
         await api.post('/logged-events', body)
         // stay on screen, reset to defaults, brief confirmation
@@ -163,7 +166,7 @@ export default function Entry() {
               </div>
             ))}
 
-            <TimeChips value={effectiveWhen} onChange={setWhen} />
+            <TimeChips value={effectiveWhen} onChange={setWhen} editing={!!editId} />
 
             <div className="rounded-field border border-line bg-surface px-4 py-3">
               <span className="mb-2 block font-mono text-[10px] uppercase tracking-[0.08em] text-ink-3">Note</span>
