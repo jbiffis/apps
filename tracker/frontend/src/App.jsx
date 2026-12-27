@@ -8,6 +8,8 @@ import EditTracker from './pages/EditTracker.jsx'
 import Entry from './pages/Entry.jsx'
 import History from './pages/History.jsx'
 import Me from './pages/Me.jsx'
+import Prescriptions from './pages/Prescriptions.jsx'
+import PrescriptionEdit from './pages/PrescriptionEdit.jsx'
 import Settings from './pages/Settings.jsx'
 import Stats from './pages/Stats.jsx'
 
@@ -61,6 +63,30 @@ export default function App() {
         element={
           <RequireAuth>
             <Me />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/prescriptions"
+        element={
+          <RequireAuth>
+            <Prescriptions />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/prescriptions/new"
+        element={
+          <RequireAuth>
+            <PrescriptionEdit />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/prescriptions/:id"
+        element={
+          <RequireAuth>
+            <PrescriptionEdit />
           </RequireAuth>
         }
       />

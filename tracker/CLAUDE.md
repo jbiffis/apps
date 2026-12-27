@@ -64,7 +64,7 @@ Modeled on [`jbiffis/hockeypool`](https://github.com/jbiffis/hockeypool). Match 
 - Every endpoint except `POST /api/auth/login` requires `Authorization: Bearer <jwt>`.
 - JWT payload: `{ sub: userId, email, exp }`. HS256 with secret from `JWT_SECRET`.
 - `JwtAuthFilter` populates `SecurityContext` so `@AuthenticationPrincipal` works in controllers.
-- **All queries that touch `logged_events` or `logged_event_options` MUST filter by `user_id` of the authenticated user.** This is enforced in the service layer — there is no `findAll()`. If you write one, you've made a privacy bug.
+- **All queries that touch `logged_events` or `logged_event_options` MUST filter by `user_id` of the authenticated user.** Same for `prescriptions`. This is enforced in the service layer — there is no `findAll()`. If you write one, you've made a privacy bug.
 
 ## Don't do these
 
@@ -79,7 +79,7 @@ Modeled on [`jbiffis/hockeypool`](https://github.com/jbiffis/hockeypool). Match 
 
 Privacy and schema decisions are sticky. Ask before:
 - Adding fields to `users` (especially anything queryable that could ID a person to outsiders).
-- Adding any external API call from the backend.
+- Adding any external API call from the backend, or sending more in the existing one (`DosingTextParser` sends the typed dosing text to Anthropic and nothing else; photos are not approved).
 - Changing the JWT payload shape.
 - Adding any backend → frontend logging.
 

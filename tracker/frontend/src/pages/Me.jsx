@@ -9,7 +9,7 @@ import { exportCsv, exportJson } from '../lib/export.js'
 import { formatMeasurement, unitFor } from '../lib/units.js'
 import AppShell from '../components/AppShell.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { Sun, Logout, Pencil, Settings, DynamicIcon } from '../icons/index.jsx'
+import { Sun, Logout, Pencil, Pill, Chevron, Settings, DynamicIcon } from '../icons/index.jsx'
 
 const EMPTY = []
 
@@ -91,6 +91,17 @@ export default function Me() {
 
       {/* Biometrics */}
       <BiometricsSection />
+
+      {/* Prescriptions */}
+      <button onClick={() => navigate('/prescriptions')}
+        className="mt-5 flex w-full items-center gap-3 rounded-qcard border border-line bg-surface p-4 text-left">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-2 text-accent-ink"><Pill size={18} /></span>
+        <span className="flex-1">
+          <span className="block font-display text-[15px] font-bold text-ink">Prescriptions</span>
+          <span className="block font-body text-[11px] text-ink-3">Dosing instructions and next-dose times</span>
+        </span>
+        <Chevron size={16} className="text-ink-3" />
+      </button>
 
       {/* Export */}
       <section className="mt-5 space-y-2">

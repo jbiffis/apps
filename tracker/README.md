@@ -98,6 +98,7 @@ Apache `web` in biffis-apps only reverse-proxies `/tracker/api/*` to
 1. Register `tracker/compose.yaml` as a new Komodo stack (e.g. `tracker`).
 2. Set `TRACKER_DB_PASSWORD` + `TRACKER_JWT_SECRET` (≥32 chars) in **that stack's**
    Environment — not biffis-apps.
+   Optional: `TRACKER_ANTHROPIC_API_KEY` turns on "Fill in from the label" for prescriptions.
 3. In Komodo, do **not** grant `opencode-homelab` access to this stack (leave
    `base_permission: None`, no per-user grant).
 

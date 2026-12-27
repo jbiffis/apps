@@ -86,7 +86,7 @@ public class StatsService {
      * advisory (clients without a timezone — e.g. ancient curl scripts — still
      * get a coherent response, just UTC-bucketed).
      */
-    private static ZoneId parseZone(String tz) {
+    static ZoneId parseZone(String tz) {
         if (tz == null || tz.isBlank()) {
             return DEFAULT_ZONE;
         }

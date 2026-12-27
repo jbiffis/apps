@@ -29,11 +29,23 @@ Browser (Carley's, Jeremy's phone / laptop)
 |---|---|---|
 | Logged events, notes, options | `tracker-db` Postgres on prod | Spring Boot backend, authenticated as the owning user |
 | `users.password_hash` | Same | Login service only (and authentication code in the backend) |
+| Prescriptions (dosing, dates, prescriber, pharmacy) | Same | Spring Boot backend, authenticated as the owning user |
+| Anthropic API key (optional) | Tracker stack environment on prod | Backend process |
 | Migration SQL | Git repo | Anyone with repo access (no personal data in migrations — schema and seed catalog only) |
 | Plain-text passwords | Nowhere persistent | Set out-of-band when users are created; bcrypted on insert |
 | JWT secret | `.env` on prod server (gitignored) | Backend process |
 | DB password | `.env` on prod server (gitignored) | Backend + db containers |
 | JWT (per-session) | User's browser `localStorage` | The user |
+
+## What leaves the server
+
+One thing, approved by the owner (2026-12-27): the **dosing text** a user types into "Fill in from the label" on a prescription and submits. `DosingTextParser` sends it to Anthropic's Claude API to split it into form fields.
+
+- Sent: that text and a fixed prompt. **Not** sent: who the user is, the medication chosen in the form, prescriber, pharmacy, dates, or anything from the log. The form asks users to leave out names and prescription numbers, but whatever they type in the box is sent.
+- The backend neither stores nor logs the text or the reply; failures log only a status or error type. Nothing is saved until the user checks the fields and saves.
+- Anthropic keeps API data under its own retention terms (the model used requires 30-day retention).
+- Off unless `TRACKER_ANTHROPIC_API_KEY` is set; prescriptions can always be entered by hand.
+- **Photos of labels are not sent.** They'd carry names and prescription numbers; the owner hasn't decided on that.
 
 ## What Claude (the AI) can and can't see
 
@@ -48,7 +60,7 @@ Browser (Carley's, Jeremy's phone / laptop)
 **Will not:**
 - Attempt to query the prod database.
 - Add endpoints that log user-supplied content (`note`, `options.value`).
-- Add analytics, telemetry, or external API calls from the backend.
+- Add analytics, telemetry, or external API calls from the backend, beyond the one listed under "What leaves the server".
 - Suggest moving the DB onto a shared network with other apps.
 
 (See `tracker/CLAUDE.md` for the rules Claude follows when changing code here.)

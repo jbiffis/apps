@@ -159,6 +159,9 @@ Property values for the entry. One row per `event_property` filled in.
 
 Unique `(logged_event_id, event_property_id)` — one value per property per entry.
 
+### `prescriptions`
+One user's dosing instructions for a medication tracker (V11). Private, unlike the shared tracker it points at. Dose range + unit, then either an interval range in minutes or `times_per_day`, optional rolling-24 h `max_per_day`, start/end dates, and optional prescriber, pharmacy, issue date and instructions. Several may share a tracker; the newest in-date one is current. Last/next dose times are never stored, always derived from `logged_events` (`service/DoseWindow.java`).
+
 ## Auth / row scoping rules
 
 These are enforced **in the service layer** (not in the DB via RLS, since we use Spring Data JPA, not PostgREST). Service classes obtain the authenticated `userId` from `SecurityContextHolder` via a helper and pass it into every repo query.
