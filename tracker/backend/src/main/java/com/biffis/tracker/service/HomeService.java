@@ -46,7 +46,7 @@ public class HomeService {
     public List<HeroCard> hero() {
         UUID userId = CurrentUser.id();
         OffsetDateTime now = OffsetDateTime.now();
-        OffsetDateTime startOfDay = now.toLocalDate().atStartOfDay(now.getOffset()).toOffsetDateTime();
+        OffsetDateTime startOfDay = HomeZone.startOfDay(now);
 
         List<EventType> all = eventTypes.findAllByOrderBySortOrderAscNameAsc();
         Map<UUID, EventType> byId = all.stream().collect(Collectors.toMap(EventType::getId, t -> t));

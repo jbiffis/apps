@@ -261,6 +261,28 @@ class LoggedEventControllerTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void home_today_newestFirst() throws Exception {
+        String carley = token("carley401@gmail.com");
+        java.time.OffsetDateTime now = java.time.OffsetDateTime.now();
+        // Newer one logged first, so insertion order can't pass for time order.
+        for (int secondsAgo : new int[]{1, 2}) {
+            mockMvc.perform(post("/api/logged-events")
+                            .header("Authorization", "Bearer " + carley)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"eventTypeSlug\":\"water\",\"occurredAt\":\"" + now.minusSeconds(secondsAgo) + "\"}"))
+                    .andExpect(status().isCreated());
+        }
+        JsonNode today = objectMapper.readTree(mockMvc.perform(get("/api/home/today")
+                        .header("Authorization", "Bearer " + carley))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        assertThat(today.size()).isGreaterThanOrEqualTo(2);
+        for (int i = 1; i < today.size(); i++) {
+            assertThat(java.time.OffsetDateTime.parse(today.get(i - 1).get("occurredAt").asText()))
+                    .isAfterOrEqualTo(java.time.OffsetDateTime.parse(today.get(i).get("occurredAt").asText()));
+        }
+    }
+
+    @Test
     void home_hero_shape() throws Exception {
         mockMvc.perform(get("/api/home/hero").header("Authorization", "Bearer " + token("carley401@gmail.com")))
                 .andExpect(status().isOk())
