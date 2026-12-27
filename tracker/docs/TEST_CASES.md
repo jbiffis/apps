@@ -198,7 +198,7 @@ reseeded by V7; same for `jeremy@biffis.com`). Both seeded rows have
 ## Epics 5–9 — Frontend ⏳ (acceptance criteria, fill in when built)
 
 - **Login screen:** unauthenticated visit to any path → `/tracker/login`; valid creds → home; logout clears JWT.
-- **Home:** greeting, 3 hero cards, "All trackers" grid (audience-filtered), "Today" feed, all from the logged-in user's data. Dark mode persists.
+- **Home:** greeting, 3 hero cards, "All trackers" grid (audience-filtered), "Today" feed, all from the logged-in user's data. Tap a Today entry → the same detail sheet as History (with **Edit entry**); long-press → Edit / Delete menu. Dark mode persists.
 - **Entry:** each widget kind renders + saves; time chips work; 5s undo deletes the entry if tapped; "Save another" resets the form.
 - **History:** last 30 days grouped by day; tap → detail sheet with **Edit entry**. Edit opens on the entry's own time; Update (or Back) returns to the same place in History, including after "Load more", with the change shown and re-sorted if the time moved.
 - **PWA:** installable; loads in light + dark.

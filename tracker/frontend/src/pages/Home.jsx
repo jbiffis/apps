@@ -11,6 +11,7 @@ import { greeting, dateLabel, timeLabel, summarizeOptions } from '../lib/format.
 import AppShell from '../components/AppShell.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import TrackerPickerSheet from '../components/TrackerPickerSheet.jsx'
+import EntryDetail from '../components/EntryDetail.jsx'
 import ActionSheet from '../components/ActionSheet.jsx'
 import Toast from '../components/Toast.jsx'
 import { Sun, Logout, Plus, Close, DynamicIcon } from '../icons/index.jsx'
@@ -23,7 +24,8 @@ export default function Home() {
   const user = getUser()
   const [pref, setPref] = useState(getThemePref())
   const [sheet, setSheet] = useState(null)
-  const [menuEntry, setMenuEntry] = useState(null)
+  const [selected, setSelected] = useState(null) // entry shown in the detail sheet (tap)
+  const [menuEntry, setMenuEntry] = useState(null) // entry with the Edit/Delete menu open (long-press)
   const [notice, setNotice] = useState(null)
   const [order, setOrder] = useState(null) // slug[] of visible tiles while in edit mode
   const [hiddenEdits, setHiddenEdits] = useState(() => new Map()) // slug -> hidden, optimistic during edit
@@ -308,7 +310,7 @@ export default function Home() {
         ) : today.data?.length ? (
           <ul className="space-y-2">
             {today.data.map((e) => (
-              <TodayRow key={e.id} entry={e} icon={iconBySlug[e.eventType?.slug]} formatOption={formatOption} onMenu={() => setMenuEntry(e)} />
+              <TodayRow key={e.id} entry={e} icon={iconBySlug[e.eventType?.slug]} formatOption={formatOption} onOpen={() => setSelected(e)} onMenu={() => setMenuEntry(e)} />
             ))}
           </ul>
         ) : (
@@ -336,6 +338,16 @@ export default function Home() {
           onPick={logTracker}
           onNew={newThing}
           onClose={() => setSheet(null)}
+        />
+      )}
+
+      {selected && (
+        <EntryDetail
+          entry={selected}
+          icon={iconBySlug[selected.eventType?.slug]}
+          formatValue={(o) => formatOption(selected.eventType?.slug, o)}
+          onEdit={() => editEntry(selected)}
+          onClose={() => setSelected(null)}
         />
       )}
 
@@ -407,22 +419,25 @@ function TrackerTile({ node, onOpen, onLongPress }) {
   )
 }
 
-function TodayRow({ entry, icon, formatOption, onMenu }) {
+function TodayRow({ entry, icon, formatOption, onOpen, onMenu }) {
   const lp = useLongPress(onMenu)
   const sub = summarizeOptions(entry.options, (o) => formatOption(entry.eventType?.slug, o)) || entry.note
   return (
-    <li
-      {...lp}
-      className="flex select-none items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2.5"
-    >
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-2 text-accent-ink">
-        <DynamicIcon name={icon} size={18} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-body text-[13px] font-semibold text-ink">{entry.eventType?.name || entry.eventType?.slug}</p>
-        {sub && <p className="truncate font-body text-[11px] text-ink-3">{sub}</p>}
-      </div>
-      <span className="shrink-0 font-mono text-[10px] text-ink-3">{timeLabel(entry.occurredAt)}</span>
+    <li>
+      <button
+        {...lp}
+        onClick={onOpen}
+        className="flex w-full select-none items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2.5 text-left"
+      >
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent-2 text-accent-ink">
+          <DynamicIcon name={icon} size={18} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-body text-[13px] font-semibold text-ink">{entry.eventType?.name || entry.eventType?.slug}</p>
+          {sub && <p className="truncate font-body text-[11px] text-ink-3">{sub}</p>}
+        </div>
+        <span className="shrink-0 font-mono text-[10px] text-ink-3">{timeLabel(entry.occurredAt)}</span>
+      </button>
     </li>
   )
 }
