@@ -317,7 +317,7 @@ Returns the 3 hero cards (Phase 1: hardcoded order — Medication, Water, Sleep)
 ```
 
 ### `GET /home/today`
-Today's entries for the home feed (newest first), max 10. Same shape as `/logged-events`.
+Today's entries for the home feed (newest first), max 10. "Today" starts at midnight Eastern (`HomeZone`), here and in `/home/hero`. Same shape as `/logged-events`.
 
 ## Errors
 

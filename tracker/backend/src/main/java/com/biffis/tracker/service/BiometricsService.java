@@ -59,7 +59,7 @@ public class BiometricsService {
         UUID userId = u.getId();
         Integer age = u.getDateOfBirth() == null
                 ? null
-                : Period.between(u.getDateOfBirth(), LocalDate.now()).getYears();
+                : Period.between(u.getDateOfBirth(), LocalDate.now(HomeZone.ID)).getYears();
         BigDecimal weightKg = latest(userId, WEIGHT_SLUG);
         BigDecimal heightCm = latest(userId, HEIGHT_SLUG);
         return new BiometricsView(

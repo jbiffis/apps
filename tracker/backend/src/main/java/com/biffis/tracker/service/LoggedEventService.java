@@ -175,7 +175,7 @@ public class LoggedEventService {
     public List<LoggedEventView> today(int max) {
         UUID userId = CurrentUser.id();
         OffsetDateTime now = OffsetDateTime.now();
-        OffsetDateTime startOfDay = now.toLocalDate().atStartOfDay(now.getOffset()).toOffsetDateTime();
+        OffsetDateTime startOfDay = HomeZone.startOfDay(now);
         List<LoggedEvent> rows = events.findScoped(userId, startOfDay, now, null, true, null, null, PageRequest.of(0, max));
         return hydrate(rows);
     }
