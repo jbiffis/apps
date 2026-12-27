@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api.js'
 import { useApi } from '../hooks/useApi.js'
+import { useNow } from '../hooks/useNow.js'
+import { doseWindow, dosingText, prescriptionsPath, whenLabel } from '../lib/prescriptions.js'
 import FieldRenderer from '../components/FieldRenderer.jsx'
 import TimeChips from '../components/TimeChips.jsx'
 import { Back, DynamicIcon, Pencil } from '../icons/index.jsx'
@@ -37,6 +39,12 @@ export default function Entry() {
   const edit = useApi(`/logged-events/${editId}`, { enabled: !!editId })
   const editEntry = edit.data
   const prefs = useApi('/me/preferences')
+  // A current prescription for this tracker sets the default dose and shows
+  // when the label allows the next one (information only; logging is never blocked).
+  const rxs = useApi(prescriptionsPath(), { enabled: !editId })
+  const rx = rxs.data?.find((p) => p.phase === 'current' && p.tracker.slug === slug)
+  const now = useNow()
+  const ready = type && (editId ? editEntry : rxs.data || rxs.error)
 
   const properties = useMemo(() => type?.properties || [], [type])
   // Existing values when editing, keyed by property id (a
@@ -61,7 +69,8 @@ export default function Entry() {
   // When editing, a field the entry has no value for (left blank, or added to
   // the tracker since) stays unset rather than picking up the widget default.
   const valueFor = (p) =>
-    p.id in values ? values[p.id] : (editId ? editValues[p.id] : initialValue(p))
+    p.id in values ? values[p.id] : (editId ? editValues[p.id] : defaultValue(p))
+  const defaultValue = (p) => (rx && p.id === rx.status.dosePropertyId ? rx.doseMin : initialValue(p))
   const setValue = (id, v) => setValues((prev) => ({ ...prev, [id]: v }))
   // Steppers/toggles always display some value, so an unset one needs a
   // placeholder to not look recorded.
@@ -106,6 +115,7 @@ export default function Entry() {
       } else if (another) {
         await api.post('/logged-events', body)
         // stay on screen, reset to defaults, brief confirmation
+        rxs.reload()
         setValues({})
         setNote('')
         setWhen(new Date())
@@ -147,8 +157,9 @@ export default function Entry() {
         {loading && <p className="font-body text-[13px] text-ink-3">Loading…</p>}
         {(error || edit.error) && <p className="font-body text-[13px] text-warn">Couldn’t load this {error ? 'tracker' : 'entry'}.</p>}
 
-        {type && (!editId || editEntry) && (
+        {ready && (
           <>
+            {rx && <PrescriptionNote prescription={rx} now={now} />}
             {properties.map((p) => (
               <div key={p.id}>
                 {isBlank(p) ? (
@@ -182,9 +193,9 @@ export default function Entry() {
         )}
       </main>
 
-      {/* Sticky save bar — held back until an edited entry has loaded, so a quick
-          tap can't save blanks over it. */}
-      {type && (!editId || editEntry) && (
+      {/* Sticky save bar — held back until an edited entry (or the prescription's
+          dose) has loaded, so a quick tap can't save the wrong values. */}
+      {ready && (
         <div className="sticky bottom-0 flex items-center gap-3 border-t border-line bg-bg px-[18px] py-3">
           {!editId && (
             <button
@@ -201,6 +212,25 @@ export default function Entry() {
           </button>
         </div>
       )}
+    </div>
+  )
+}
+
+function PrescriptionNote({ prescription: p, now }) {
+  const w = doseWindow(p, now)
+  const early = w.state === 'wait'
+  return (
+    <div role="note" className={`rounded-field border bg-surface px-4 py-3 ${early ? 'border-warn' : 'border-line'}`}>
+      <p className="font-body text-[13px] font-semibold text-ink">{dosingText(p)}</p>
+      {p.instructions && <p className="font-body text-[12px] text-ink-2">{p.instructions}</p>}
+      {early && (
+        <p className="mt-1 font-body text-[12px] text-warn">
+          {w.reason && `${w.reason}. `}Label allows the next dose at {whenLabel(w.opens, now)}.
+        </p>
+      )}
+      <p className="mt-1 font-mono text-[10px] text-ink-3">
+        {p.status.lastTakenAt ? `Last taken ${whenLabel(p.status.lastTakenAt, now)}` : 'No doses logged yet'}
+      </p>
     </div>
   )
 }

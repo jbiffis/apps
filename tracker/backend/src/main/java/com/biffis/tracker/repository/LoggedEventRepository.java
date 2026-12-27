@@ -64,6 +64,14 @@ public interface LoggedEventRepository extends JpaRepository<LoggedEvent, UUID> 
                              @Param("from") OffsetDateTime from,
                              @Param("to") OffsetDateTime to);
 
+    /** The user's latest live entry for a tracker, not counting future-dated ones. */
+    Optional<LoggedEvent> findFirstByUserIdAndEventTypeIdAndDeletedAtIsNullAndOccurredAtLessThanEqualOrderByOccurredAtDesc(
+            UUID userId, UUID eventTypeId, OffsetDateTime now);
+
+    /** The user's live entries for a tracker in (after, upTo], oldest first. */
+    List<LoggedEvent> findByUserIdAndEventTypeIdAndDeletedAtIsNullAndOccurredAtGreaterThanAndOccurredAtLessThanEqualOrderByOccurredAtAsc(
+            UUID userId, UUID eventTypeId, OffsetDateTime after, OffsetDateTime upTo);
+
     // --- Stats aggregates (live rows only). Day buckets are caller-tz. ---
 
     /** [event_type_id text, count] for the user's live entries in [from, to). */

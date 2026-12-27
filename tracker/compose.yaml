@@ -24,6 +24,8 @@ services:
       - DB_PASSWORD=${TRACKER_DB_PASSWORD:?TRACKER_DB_PASSWORD must be set}
       - JWT_SECRET=${TRACKER_JWT_SECRET:?TRACKER_JWT_SECRET must be set (>=32 chars)}
       - UPLOAD_DIR=/uploads
+      # Optional: reads pasted dosing text on prescriptions. Unset = helper hidden.
+      - ANTHROPIC_API_KEY=${TRACKER_ANTHROPIC_API_KEY:-}
     volumes:
       - tracker-uploads:/uploads
     depends_on:

@@ -251,6 +251,39 @@ values → `422 validation_failed`. Response 200: the full `PreferencesView`.
 { "weightUnit": "lb", "heightUnit": "ftin", "temperatureUnit": "f" }
 ```
 
+## Prescriptions
+
+Private to the caller; another user's id is a 404. Doses are ordinary logged events on the tracker.
+
+### `GET /prescriptions?tz=America/Toronto`
+All of them, newest first. `tz` decides what "in date today" means (default UTC).
+```json
+[ { "id": "…", "tracker": { "slug": "tylenol", "name": "Tylenol", "icon": "Pill" },
+    "doseMin": 1, "doseMax": 2, "doseUnit": "tablet",
+    "intervalMinMinutes": 240, "intervalMaxMinutes": 360, "timesPerDay": null,
+    "asNeeded": true, "maxPerDay": 6, "startDate": "2026-12-01", "endDate": null,
+    "instructions": null, "prescriber": null, "pharmacy": null, "issuedOn": null,
+    "phase": "current",
+    "status": { "lastTakenAt": "…", "lastAmount": 2, "takenLast24h": 4,
+                "opensAt": "…", "closesAt": "…", "limitedByMax": false,
+                "dosePropertyId": "…" } } ]
+```
+- `phase`: `current` | `superseded` (a newer in-date one exists for the same tracker) | `upcoming` | `ended`. `status` is null unless `current`.
+- The dose window opens at last dose + shorter interval (`opensAt`) and closes at last dose + longer interval (`closesAt`). `timesPerDay` is treated as an even spacing over 24 h. If another dose would exceed `maxPerDay` within a rolling 24 h, `opensAt` moves later and `limitedByMax` is true; `closesAt` is null if that passes the window's end.
+- Every logged dose of the tracker counts. One without an amount counts as `doseMax`.
+
+### `POST /prescriptions`, `PUT /prescriptions/{id}`
+Body: the stored fields above with `eventTypeSlug` in place of `tracker`. Give **either** both interval fields or `timesPerDay`. `204`. If the tracker has no dose field for the unit, an optional one is added to it (trackers are shared, so both users see it). `403` for categories and Weight/Height.
+
+### `DELETE /prescriptions/{id}`
+`204`. Logged doses are kept.
+
+### `GET /prescriptions/parse`
+`{ "available": true }` if an Anthropic API key is configured.
+
+### `POST /prescriptions/parse`
+`{ "text": "Take 1-2 tablets every 4-6 hours" }` (max 500 chars) → suggested field values plus `durationDays` and `notes[]`; null = not stated. Saves nothing. **Sends the text to Anthropic** (see PRIVACY.md). `503 unavailable` if not configured or the call fails.
+
 ## Stats
 
 ### `GET /stats?days=N`
@@ -293,9 +326,9 @@ Uniform shape:
 { "error": "snake_case_code", "message": "Optional human-readable detail" }
 ```
 
-Common codes: `invalid_credentials`, `unauthorized`, `forbidden`, `not_found`, `validation_failed` (with `fieldErrors: {field: message}`), `conflict`.
+Common codes: `invalid_credentials`, `unauthorized`, `forbidden`, `not_found`, `validation_failed` (with `fieldErrors: {field: message}`), `conflict`, `unavailable`.
 
-HTTP status mirrors REST convention (400 / 401 / 403 / 404 / 409 / 422 / 500).
+HTTP status mirrors REST convention (400 / 401 / 403 / 404 / 409 / 422 / 500 / 503).
 
 ## Versioning
 

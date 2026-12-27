@@ -235,7 +235,7 @@ Backend cases live in `CatalogControllerTest` (run with the suite). The rest are
 - Create → returns to Home; the new tracker/category is in the grid (catalog refetches on mount).
 
 ### TC-CT.7 Fields builder (UI)
-- "Add field" lists all 28 presets; picking one adds a row (name prefilled from the preset). Rename, toggle **Required**, reorder ▲▼, remove ✕. A tracker with zero fields is allowed (logs just a timestamp). Category mode hides the builder entirely.
+- "Add field" lists all 29 presets; picking one adds a row (name prefilled from the preset). Rename, toggle **Required**, reorder ▲▼, remove ✕. A tracker with zero fields is allowed (logs just a timestamp). Category mode hides the builder entirely.
 
 ### TC-CT.8 Edit mode: hide + restore (UI)
 - Tap **Edit** beside "All trackers" → edit mode. Each tile gets a ✕ **hide** badge + ◀▶ move.
@@ -248,6 +248,15 @@ Backend cases live in `CatalogControllerTest` (run with the suite). The rest are
 - Add a field and save → returns to where you were; the field is on the entry screen for new entries, for both users.
 - Open an entry logged before the field existed → number/toggle fields show "Not recorded · Add"; Update without touching them adds no value, even if the field is required.
 - Remove a field → gone from the entry screen; History still shows its value on past entries, including after one is edited.
+
+## Prescriptions ✅ (`/prescriptions`)
+
+Automated: `DoseWindowTest`, `DosingTextParserTest`, `PrescriptionControllerTest`, `e2e/prescriptions.spec.js`.
+
+### TC-RX.1 Live text helper (manual; needs a real API key, costs around a cent)
+- Me → Prescriptions → Add. Paste "Take 1-2 tablets every 4-6 hours as needed. Max 8 per day." → fields read 1–2 tablets, 4–6 hours, as needed, max 8.
+- Paste a tapering dose → first step filled in, with a note about the rest.
+- Paste "hello" → fields empty, with a note. No text appears in the backend logs.
 
 ---
 

@@ -32,6 +32,11 @@ public class ApiExceptionHandler {
         return body(HttpStatus.CONFLICT, "conflict", null);
     }
 
+    @ExceptionHandler(UnavailableException.class)
+    public ResponseEntity<Map<String, Object>> unavailable() {
+        return body(HttpStatus.SERVICE_UNAVAILABLE, "unavailable", null);
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> validation(MethodArgumentNotValidException e) {
         Map<String, String> fieldErrors = new LinkedHashMap<>();

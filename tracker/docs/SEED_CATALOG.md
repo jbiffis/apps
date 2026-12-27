@@ -29,6 +29,7 @@ All seed rows have `is_seed = true` so they cannot be deleted via the API. They 
 | `dose-tablets` | `dose` | unit `tablet(s)`, step 1, default 1 |
 | `dose-glasses` | `dose` | unit `glass(es)`, step 1, default 1 |
 | `dose-cups` | `dose` | unit `cup(s)`, step 1, default 1 |
+| `dose-amount` | `dose` | no unit, step 0.5, default 1 (V11; for prescriptions in mL, puffs, half tablets…) |
 | `duration-minutes` | `duration` | unit minutes, default 30 |
 | `duration-hours` | `duration` | unit hours, default 7 |
 | `temperature-c` | `number` | unit °C, min 34, max 42, step 0.1, default 37 |

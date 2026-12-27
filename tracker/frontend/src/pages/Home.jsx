@@ -4,6 +4,9 @@ import { getThemePref, resolveTheme, setThemePref } from '../theme.js'
 import { clearSession, getUser } from '../auth.js'
 import { api } from '../api.js'
 import { useApi } from '../hooks/useApi.js'
+import { useNow } from '../hooks/useNow.js'
+import { currentByAvailability, prescriptionsPath } from '../lib/prescriptions.js'
+import PrescriptionCard from '../components/PrescriptionCard.jsx'
 import { flattenLeaves } from '../lib/catalog.js'
 import { dimensionIndex, optionFormatter } from '../lib/units.js'
 import { greeting, dateLabel, timeLabel, summarizeOptions } from '../lib/format.js'
@@ -28,6 +31,14 @@ export default function Home() {
   const [hiddenEdits, setHiddenEdits] = useState(() => new Map()) // slug -> hidden, optimistic during edit
 
   const hero = useApi('/home/hero')
+  const rx = useApi(prescriptionsPath())
+  const now = useNow()
+  const current = useMemo(() => currentByAvailability(rx.data), [rx.data])
+  // Prescription cards replace the generic Medication one.
+  const cards = (hero.data || EMPTY).filter((c) => !current.length || c.eventTypeSlug !== 'medication')
+  // Wait for both, so the Medication card doesn't flash up and vanish.
+  const cardsReady = !!hero.data && (!!rx.data || !!rx.error)
+  const reloadCards = () => { hero.reload(); rx.reload() }
   const today = useApi('/home/today')
   const catalog = useApi('/event-types')
   const prefs = useApi('/me/tracker-prefs')
@@ -37,7 +48,7 @@ export default function Home() {
   // it (no extra state) and refresh the feeds once it appears.
   const saved = location.state?.saved
   useEffect(() => {
-    if (saved) { hero.reload(); today.reload() }
+    if (saved) { reloadCards(); today.reload() }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saved?.id])
 
@@ -49,7 +60,7 @@ export default function Home() {
     if (!id) return
     try {
       await api.del(`/logged-events/${id}`)
-      hero.reload()
+      reloadCards()
       today.reload()
     } catch { /* already gone / window passed — nothing to do */ }
   }
@@ -178,7 +189,7 @@ export default function Home() {
     setSelected(null)
     try {
       await api.del(`/logged-events/${e.id}`)
-      hero.reload()
+      reloadCards()
       today.reload()
       setNotice({ message: `Deleted ${e.eventType?.name || e.eventType?.slug}`, restore: e })
     } catch {
@@ -193,7 +204,7 @@ export default function Home() {
     if (!e) return
     try {
       await api.post(`/logged-events/${e.id}/restore`)
-      hero.reload()
+      reloadCards()
       today.reload()
     } catch { /* nothing to do */ }
   }
@@ -222,11 +233,20 @@ export default function Home() {
   return (
     <AppShell bar={bar} nav={<BottomNav active="home" onSelect={(k) => { if (k === 'log') openFab(); else if (k === 'me') navigate('/me'); else if (k === 'stats') navigate('/stats') }} />}>
       {/* Hero cards */}
-      <section className="grid grid-cols-3 gap-2">
-        {hero.loading && <CardSkeleton />}
-        {hero.data?.map((c, i) => (
-          <HeroCard key={c.eventTypeSlug} card={c} primary={c.primary ?? i === 0} onClick={() => logTracker(c.eventTypeSlug)} />
-        ))}
+      {current.length > 0 && (
+        <section aria-label="Prescriptions" className="mb-2 space-y-2">
+          {current.map((p) => (
+            <PrescriptionCard key={p.id} prescription={p} now={now} onClick={() => logTracker(p.tracker.slug)} />
+          ))}
+          <button onClick={() => navigate('/prescriptions')} className="block w-full text-right font-mono text-[11px] text-accent">
+            Manage prescriptions →
+          </button>
+        </section>
+      )}
+      <section className={`grid gap-2 ${current.length ? 'grid-cols-2' : 'grid-cols-3'}`}>
+        {cardsReady ? cards.map((c, i) => (
+          <HeroCard key={c.eventTypeSlug} card={c} primary={!current.length && (c.primary ?? i === 0)} onClick={() => logTracker(c.eventTypeSlug)} />
+        )) : !hero.error && <CardSkeleton />}
       </section>
 
       {/* All trackers */}

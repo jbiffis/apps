@@ -258,7 +258,7 @@ public class CatalogService {
 
     // ---------- helpers ----------
 
-    private static boolean isEditable(EventType t) {
+    static boolean isEditable(EventType t) {
         return !t.isCategory() && !LOCKED_SLUGS.contains(t.getSlug());
     }
 
