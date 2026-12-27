@@ -9,7 +9,7 @@ import { exportCsv, exportJson } from '../lib/export.js'
 import { formatMeasurement, unitFor } from '../lib/units.js'
 import AppShell from '../components/AppShell.jsx'
 import BottomNav from '../components/BottomNav.jsx'
-import { Sun, Logout, Settings, DynamicIcon } from '../icons/index.jsx'
+import { Sun, Logout, Pencil, Settings, DynamicIcon } from '../icons/index.jsx'
 
 const EMPTY = []
 
@@ -123,6 +123,12 @@ export default function Me() {
                     <DynamicIcon name={l.icon} size={18} />
                   </span>
                   <span className={`flex-1 truncate font-body text-[13px] ${hidden ? 'text-ink-3 line-through' : 'text-ink'}`}>{l.name}</span>
+                  {l.editable && (
+                    <button onClick={() => navigate(`/edit/${l.slug}`)} aria-label={`Edit ${l.name}`}
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-line bg-bg text-ink-2">
+                      <Pencil size={14} />
+                    </button>
+                  )}
                   <button
                     onClick={() => toggleHidden(l.slug)}
                     aria-pressed={!hidden}

@@ -4,7 +4,7 @@ import { api, ApiError } from '../api.js'
 import { useApi } from '../hooks/useApi.js'
 import FieldRenderer from '../components/FieldRenderer.jsx'
 import TimeChips from '../components/TimeChips.jsx'
-import { Back, DynamicIcon } from '../icons/index.jsx'
+import { Back, DynamicIcon, Pencil } from '../icons/index.jsx'
 
 // Initial value for a property so steppers/toggles start sensibly; selects and
 // text start empty (and are validated if required).
@@ -38,10 +38,11 @@ export default function Entry() {
   const prefs = useApi('/me/preferences')
 
   const properties = useMemo(() => type?.properties || [], [type])
-  // Existing values when editing, keyed by property name.
+  // Existing values when editing, keyed by property id (a
+  // removed field's name can be reused by a different field).
   const editValues = useMemo(() => {
     const m = {}
-    for (const o of editEntry?.options || []) m[o.property] = o.value
+    for (const o of editEntry?.options || []) m[o.propertyId] = o.value
     return m
   }, [editEntry])
 
@@ -56,9 +57,17 @@ export default function Entry() {
   const [busy, setBusy] = useState(false)
   const [flash, setFlash] = useState(false)
 
+  // When editing, a field the entry has no value for (left blank, or added to
+  // the tracker since) stays unset rather than picking up the widget default.
   const valueFor = (p) =>
-    p.name in values ? values[p.name] : (p.name in editValues ? editValues[p.name] : initialValue(p))
-  const setValue = (name, v) => setValues((prev) => ({ ...prev, [name]: v }))
+    p.id in values ? values[p.id] : (editId ? editValues[p.id] : initialValue(p))
+  const setValue = (id, v) => setValues((prev) => ({ ...prev, [id]: v }))
+  // Steppers/toggles always display some value, so an unset one needs a
+  // placeholder to not look recorded.
+  const isBlank = (p) =>
+    !!editId && ['number', 'dose', 'duration', 'bool'].includes(p.preset?.widget) && !hasValue(p, valueFor(p))
+  // Don't force old entries to fill in a field that became required later.
+  const mustFill = (p) => p.required && (!editId || p.id in editValues)
   const effectiveWhen = when ?? (editEntry ? new Date(editEntry.occurredAt) : new Date())
   const effectiveNote = note ?? (editEntry?.note ?? '')
 
@@ -66,7 +75,7 @@ export default function Entry() {
     const out = []
     for (const p of properties) {
       const v = valueFor(p)
-      if (hasValue(p, v)) out.push({ propertyName: p.name, value: v })
+      if (hasValue(p, v)) out.push({ propertyId: p.id, value: v })
     }
     return out
   }
@@ -74,7 +83,7 @@ export default function Entry() {
   async function save({ another } = {}) {
     if (busy) return
     setSubmitError('')
-    const miss = properties.filter((p) => p.required && !hasValue(p, valueFor(p))).map((p) => p.name)
+    const miss = properties.filter((p) => mustFill(p) && !hasValue(p, valueFor(p))).map((p) => p.id)
     if (miss.length) {
       setMissing(miss)
       return
@@ -120,21 +129,35 @@ export default function Entry() {
         <span className="grid h-9 w-9 place-items-center rounded-xl bg-accent-2 text-accent-ink">
           <DynamicIcon name={type?.icon} size={18} />
         </span>
-        <h1 className="font-display text-[22px] font-extrabold text-ink">
+        <h1 className="min-w-0 flex-1 truncate font-display text-[22px] font-extrabold text-ink">
           {editId ? 'Edit' : ''} {type?.name || 'Log'}
         </h1>
+        {type?.editable && !editId && (
+          <button onClick={() => navigate(`/edit/${slug}`)} aria-label="Edit tracker"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink-2">
+            <Pencil size={16} />
+          </button>
+        )}
       </header>
 
       <main className="flex-1 space-y-3 overflow-y-auto px-[18px] pb-40">
         {loading && <p className="font-body text-[13px] text-ink-3">Loading…</p>}
-        {error && <p className="font-body text-[13px] text-warn">Couldn’t load this tracker.</p>}
+        {(error || edit.error) && <p className="font-body text-[13px] text-warn">Couldn’t load this {error ? 'tracker' : 'entry'}.</p>}
 
-        {type && (
+        {type && (!editId || editEntry) && (
           <>
             {properties.map((p) => (
               <div key={p.id}>
-                <FieldRenderer property={p} value={valueFor(p)} onChange={(v) => setValue(p.name, v)} units={prefs.data} />
-                {missing.includes(p.name) && (
+                {isBlank(p) ? (
+                  <button type="button" onClick={() => setValue(p.id, initialValue(p))}
+                    className="flex w-full items-center justify-between rounded-field border border-dashed border-line bg-surface px-4 py-3">
+                    <span className="font-mono text-[10px] uppercase tracking-[0.08em] text-ink-3">{p.name}</span>
+                    <span className="font-body text-[12px] text-accent">Not recorded · Add</span>
+                  </button>
+                ) : (
+                  <FieldRenderer property={p} value={valueFor(p)} onChange={(v) => setValue(p.id, v)} units={prefs.data} />
+                )}
+                {missing.includes(p.id) && (
                   <p className="mt-1 px-1 font-body text-[11px] text-warn">{p.name} is required.</p>
                 )}
               </div>
@@ -156,8 +179,9 @@ export default function Entry() {
         )}
       </main>
 
-      {/* Sticky save bar */}
-      {type && (
+      {/* Sticky save bar — held back until an edited entry has loaded, so a quick
+          tap can't save blanks over it. */}
+      {type && (!editId || editEntry) && (
         <div className="sticky bottom-0 flex items-center gap-3 border-t border-line bg-bg px-[18px] py-3">
           {!editId && (
             <button

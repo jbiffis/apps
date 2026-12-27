@@ -74,6 +74,13 @@ export const Close = (p) => (
   </Svg>
 )
 
+export const Pencil = (p) => (
+  <Svg {...p}>
+    <path d="M4 20l1-4.5L16.5 4a2.1 2.1 0 0 1 3 3L8 18.5 4 20Z" />
+    <path d="M14.5 6l3 3" />
+  </Svg>
+)
+
 export const Check = (p) => (
   <Svg {...p}>
     <path d="M5 12.5 10 17l9-10" />
@@ -218,7 +225,7 @@ export const Settings = (p) => (
 )
 
 export const icons = {
-  Home, Plus, Stats, User, Bell, Menu, Back, Close, Check, Chevron,
+  Home, Plus, Stats, User, Bell, Menu, Back, Close, Pencil, Check, Chevron,
   Pill, Water, Sleep, Mood, Steps, Workout, Coffee, Food, Journal,
   Meditation, Weight, Heart, Clock, Music, Sun, Pin, Sparkle, Logout, Settings,
 }

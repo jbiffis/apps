@@ -5,6 +5,8 @@ import com.biffis.tracker.dto.CreatePropertyRequest;
 import com.biffis.tracker.dto.EventPropertyView;
 import com.biffis.tracker.dto.EventTypeView;
 import com.biffis.tracker.dto.PresetView;
+import com.biffis.tracker.dto.UpdateEventTypeRequest;
+import com.biffis.tracker.dto.UpdatePropertyRequest;
 import com.biffis.tracker.exception.ConflictException;
 import com.biffis.tracker.exception.ForbiddenException;
 import com.biffis.tracker.exception.NotFoundException;
@@ -20,9 +22,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -35,6 +40,13 @@ import java.util.stream.Collectors;
  */
 @Service
 public class CatalogService {
+
+    /**
+     * Not editable: BiometricsService reads the latest logged value of these
+     * trackers (whatever the field) to derive weight, height and BMI, so an
+     * extra or changed field would corrupt those numbers.
+     */
+    private static final Set<String> LOCKED_SLUGS = Set.of("weight", "height");
 
     private final EventTypeRepository eventTypes;
     private final EventPropertyRepository properties;
@@ -62,7 +74,7 @@ public class CatalogService {
 
         Map<UUID, PropertyPreset> presetById = presets.findAll().stream()
                 .collect(Collectors.toMap(PropertyPreset::getId, Function.identity()));
-        Map<UUID, List<EventProperty>> propsByType = properties.findAll().stream()
+        Map<UUID, List<EventProperty>> propsByType = properties.findByArchivedAtIsNull().stream()
                 .collect(Collectors.groupingBy(EventProperty::getEventTypeId));
 
         // Build view nodes (audience-filtered), then wire parent/child.
@@ -97,7 +109,7 @@ public class CatalogService {
         Map<UUID, PropertyPreset> presetById = presets.findAll().stream()
                 .collect(Collectors.toMap(PropertyPreset::getId, Function.identity()));
         List<EventPropertyView> props = propertyViews(
-                properties.findByEventTypeIdOrderBySortOrderAsc(t.getId()), presetById);
+                properties.findByEventTypeIdAndArchivedAtIsNullOrderBySortOrderAsc(t.getId()), presetById);
         return toLeafView(t, props);
     }
 
@@ -121,10 +133,8 @@ public class CatalogService {
                     .getId();
         }
 
-        String slug = slugify(req.name());
-        if (eventTypes.existsBySlug(slug)) {
-            throw new ConflictException("slug already exists");
-        }
+        requireNameFree(req.name(), null);
+        String slug = freeSlug(req.name());
 
         String audience = (req.audience() == null || req.audience().isBlank()) ? "all" : req.audience();
         EventType created = eventTypes.save(new EventType(
@@ -143,6 +153,95 @@ public class CatalogService {
         return bySlug(slug);
     }
 
+    /**
+     * Edit a tracker's name, icon and fields. The slug never changes, so links,
+     * prefs and past entries keep working after a rename. Removed fields are
+     * archived rather than deleted, so entries that used them keep their values.
+     */
+    @Transactional
+    public EventTypeView update(UUID id, UpdateEventTypeRequest req) {
+        EventType type = eventTypes.findById(id)
+                .orElseThrow(() -> new NotFoundException("event type not found"));
+        if (!isEditable(type)) {
+            throw new ForbiddenException("this event type can't be edited");
+        }
+        String name = req.name().trim();
+        if (!name.equals(type.getName())) {
+            requireNameFree(name, id);
+        }
+        type.setName(name);
+        type.setIcon(req.icon());
+
+        // Active fields not yet accounted for by the request.
+        Map<UUID, EventProperty> remaining = new LinkedHashMap<>();
+        properties.findByEventTypeIdAndArchivedAtIsNullOrderBySortOrderAsc(id)
+                .forEach(p -> remaining.put(p.getId(), p));
+
+        if (req.removedPropertyIds() != null) {
+            for (UUID removedId : req.removedPropertyIds()) {
+                EventProperty removed = remaining.remove(removedId);
+                if (removed != null) { // else already removed by the other user
+                    removed.archive();
+                }
+            }
+        }
+
+        List<UpdatePropertyRequest> wanted = req.properties() == null ? List.of() : req.properties();
+        List<EventProperty> kept = new ArrayList<>(); // parallel to wanted; null = new field
+        Set<String> names = new HashSet<>();
+        for (UpdatePropertyRequest p : wanted) {
+            EventProperty existing = null;
+            if (p.id() != null) {
+                existing = remaining.remove(p.id());
+                if (existing == null) {
+                    // Removed since the caller loaded the tracker, or listed twice.
+                    throw new ConflictException("field no longer on this event type");
+                }
+            }
+            kept.add(existing);
+            if (!names.add(p.name().trim())) {
+                throw new ConflictException("duplicate field name");
+            }
+        }
+        for (EventProperty p : remaining.values()) {
+            if (!names.add(p.getName())) {
+                throw new ConflictException("duplicate field name");
+            }
+        }
+
+        // Postgres checks the unique (type, name) index per statement, so park
+        // renamed fields on a placeholder first — otherwise swapping two names,
+        // or reusing one just freed, could collide mid-flush.
+        for (int i = 0; i < wanted.size(); i++) {
+            EventProperty p = kept.get(i);
+            if (p != null && !p.getName().equals(wanted.get(i).name().trim())) {
+                p.setName(p.getId().toString());
+            }
+        }
+        properties.flush();
+
+        int order = 0;
+        for (int i = 0; i < wanted.size(); i++) {
+            UpdatePropertyRequest w = wanted.get(i);
+            EventProperty p = kept.get(i);
+            if (p == null) {
+                PropertyPreset preset = presets.findBySlug(w.presetSlug())
+                        .orElseThrow(() -> new NotFoundException("preset not found"));
+                properties.save(new EventProperty(id, w.name().trim(), null, preset.getId(), w.required(), order++));
+            } else {
+                p.setName(w.name().trim());
+                p.setRequired(w.required());
+                p.setSortOrder(order++);
+            }
+        }
+        for (EventProperty p : remaining.values()) {
+            p.setSortOrder(order++);
+        }
+        properties.flush();
+
+        return bySlug(type.getSlug());
+    }
+
     /** Delete an event type. Only the creator may delete, and only non-seed entries. */
     @Transactional
     public void delete(UUID id) {
@@ -158,6 +257,30 @@ public class CatalogService {
     }
 
     // ---------- helpers ----------
+
+    private static boolean isEditable(EventType t) {
+        return !t.isCategory() && !LOCKED_SLUGS.contains(t.getSlug());
+    }
+
+    /** 409 if another event type already goes by this name (ignoring case/punctuation). */
+    private void requireNameFree(String name, UUID exceptId) {
+        String wanted = slugify(name);
+        boolean taken = eventTypes.findAll().stream()
+                .anyMatch(t -> !t.getId().equals(exceptId) && slugify(t.getName()).equals(wanted));
+        if (taken) {
+            throw new ConflictException("name already exists");
+        }
+    }
+
+    /** Slug for a new type; suffixed if a since-renamed type still holds the plain one. */
+    private String freeSlug(String name) {
+        String base = slugify(name);
+        String slug = base;
+        for (int n = 2; eventTypes.existsBySlug(slug); n++) {
+            slug = base + "-" + n;
+        }
+        return slug;
+    }
 
     private static boolean visible(String audience, String gender) {
         if (gender == null) {
@@ -185,7 +308,7 @@ public class CatalogService {
     private EventTypeView toLeafView(EventType t, List<EventPropertyView> props) {
         return new EventTypeView(t.getId(), t.getParentId(), t.getSlug(), t.getName(),
                 t.getDescription(), t.getIcon(), t.getColorClass(), t.getUnit(), t.getDefaultValue(),
-                t.getAudience(), t.isCategory(), t.isSeed(), t.getSortOrder(), List.of(), props);
+                t.getAudience(), t.isCategory(), t.isSeed(), isEditable(t), t.getSortOrder(), List.of(), props);
     }
 
     private static String slugify(String name) {
@@ -213,6 +336,7 @@ public class CatalogService {
             return new EventTypeView(type.getId(), type.getParentId(), type.getSlug(), type.getName(),
                     type.getDescription(), type.getIcon(), type.getColorClass(), type.getUnit(),
                     type.getDefaultValue(), type.getAudience(), type.isCategory(), type.isSeed(),
+                    isEditable(type),
                     type.getSortOrder(), childViews, props);
         }
     }

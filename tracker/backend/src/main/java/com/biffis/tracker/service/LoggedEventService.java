@@ -9,10 +9,12 @@ import com.biffis.tracker.model.EventProperty;
 import com.biffis.tracker.model.EventType;
 import com.biffis.tracker.model.LoggedEvent;
 import com.biffis.tracker.model.LoggedEventOption;
+import com.biffis.tracker.model.PropertyPreset;
 import com.biffis.tracker.repository.EventPropertyRepository;
 import com.biffis.tracker.repository.EventTypeRepository;
 import com.biffis.tracker.repository.LoggedEventOptionRepository;
 import com.biffis.tracker.repository.LoggedEventRepository;
+import com.biffis.tracker.repository.PropertyPresetRepository;
 import com.biffis.tracker.security.CurrentUser;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -23,8 +25,10 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -45,13 +49,16 @@ public class LoggedEventService {
     private final LoggedEventOptionRepository options;
     private final EventTypeRepository eventTypes;
     private final EventPropertyRepository properties;
+    private final PropertyPresetRepository presets;
 
     public LoggedEventService(LoggedEventRepository events, LoggedEventOptionRepository options,
-                              EventTypeRepository eventTypes, EventPropertyRepository properties) {
+                              EventTypeRepository eventTypes, EventPropertyRepository properties,
+                              PropertyPresetRepository presets) {
         this.events = events;
         this.options = options;
         this.eventTypes = eventTypes;
         this.properties = properties;
+        this.presets = presets;
     }
 
     // ---------- write ----------
@@ -76,7 +83,8 @@ public class LoggedEventService {
 
     /**
      * Replace an existing entry the caller owns. occurredAt/note are overwritten
-     * and the option set is fully replaced. Another user's id → not found.
+     * and the option set is replaced — except values of fields since removed from
+     * the tracker, which the entry form can't show and so are kept. Another user's id → not found.
      */
     @Transactional
     public LoggedEventView update(UUID id, LogEventRequest req) {
@@ -91,15 +99,24 @@ public class LoggedEventService {
         existing.setNote(req.note());
         events.save(existing);
 
+        List<LoggedEventOption> archived = archivedOptions(existing.getId(), type.getId());
+
         // Flush the deletes before re-inserting: Hibernate orders inserts ahead
         // of deletes within a flush, which would otherwise trip the
         // (logged_event_id, event_property_id) unique constraint.
         options.deleteByLoggedEventId(existing.getId());
         options.flush();
+        Set<UUID> written = new HashSet<>();
         if (req.options() != null) {
             for (LogOptionRequest opt : req.options()) {
                 EventProperty prop = resolveProperty(type.getId(), opt);
+                written.add(prop.getId());
                 options.save(new LoggedEventOption(existing.getId(), prop.getId(), opt.value()));
+            }
+        }
+        for (LoggedEventOption o : archived) {
+            if (!written.contains(o.getEventPropertyId())) {
+                options.save(new LoggedEventOption(existing.getId(), o.getEventPropertyId(), o.getValue()));
             }
         }
         return hydrate(List.of(existing)).get(0);
@@ -194,13 +211,24 @@ public class LoggedEventService {
 
     // ---------- helpers ----------
 
+    /** The entry's values for fields of this tracker that have since been removed from it. */
+    private List<LoggedEventOption> archivedOptions(UUID loggedEventId, UUID eventTypeId) {
+        List<LoggedEventOption> current = options.findByLoggedEventIdIn(List.of(loggedEventId));
+        Set<UUID> archivedIds = properties
+                .findAllById(current.stream().map(LoggedEventOption::getEventPropertyId).toList()).stream()
+                .filter(p -> p.isArchived() && p.getEventTypeId().equals(eventTypeId))
+                .map(EventProperty::getId)
+                .collect(Collectors.toSet());
+        return current.stream().filter(o -> archivedIds.contains(o.getEventPropertyId())).toList();
+    }
+
     private EventProperty resolveProperty(UUID eventTypeId, LogOptionRequest opt) {
         EventProperty prop;
         if (opt.propertyId() != null) {
             prop = properties.findById(opt.propertyId())
                     .orElseThrow(() -> new NotFoundException("property not found"));
         } else if (opt.propertyName() != null && !opt.propertyName().isBlank()) {
-            prop = properties.findByEventTypeIdAndName(eventTypeId, opt.propertyName())
+            prop = properties.findByEventTypeIdAndNameAndArchivedAtIsNull(eventTypeId, opt.propertyName())
                     .orElseThrow(() -> new NotFoundException("property not found"));
         } else {
             throw new NotFoundException("option needs propertyId or propertyName");
@@ -231,6 +259,10 @@ public class LoggedEventService {
                 : properties.findAllById(propIds).stream()
                         .collect(Collectors.toMap(EventProperty::getId, Function.identity()));
 
+        List<UUID> presetIds = propById.values().stream().map(EventProperty::getPresetId).distinct().toList();
+        Map<UUID, String> presetSlugById = presets.findAllById(presetIds).stream()
+                .collect(Collectors.toMap(PropertyPreset::getId, PropertyPreset::getSlug));
+
         return rows.stream().map(e -> {
             EventType t = typeById.get(e.getEventTypeId());
             var ref = t == null ? null : new LoggedEventView.EventTypeRef(t.getSlug(), t.getName());
@@ -238,7 +270,10 @@ public class LoggedEventService {
                     .stream()
                     .map(o -> {
                         EventProperty p = propById.get(o.getEventPropertyId());
-                        return new LoggedEventView.OptionView(p == null ? null : p.getName(), o.getValue());
+                        return new LoggedEventView.OptionView(o.getEventPropertyId(),
+                                p == null ? null : p.getName(),
+                                p == null ? null : presetSlugById.get(p.getPresetId()),
+                                o.getValue());
                     })
                     .toList();
             return new LoggedEventView(e.getId(), ref, e.getOccurredAt(), e.getNote(), optViews, e.getCreatedAt());

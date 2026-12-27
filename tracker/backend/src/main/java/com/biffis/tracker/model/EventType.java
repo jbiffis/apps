@@ -103,6 +103,14 @@ public class EventType {
         return name;
     }
 
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public void setIcon(String icon) {
+        this.icon = icon;
+    }
+
     public String getDescription() {
         return description;
     }

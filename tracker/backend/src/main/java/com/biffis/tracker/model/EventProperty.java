@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import java.time.OffsetDateTime;
 import java.util.UUID;
 
 /**
@@ -40,6 +41,10 @@ public class EventProperty {
 
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
+
+    /** Set when the field is removed from its tracker; past entries still reference it. */
+    @Column(name = "archived_at")
+    private OffsetDateTime archivedAt;
 
     protected EventProperty() {
     }
@@ -80,5 +85,25 @@ public class EventProperty {
 
     public int getSortOrder() {
         return sortOrder;
+    }
+
+    public boolean isArchived() {
+        return archivedAt != null;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    public void setRequired(boolean required) {
+        this.required = required;
+    }
+
+    public void setSortOrder(int sortOrder) {
+        this.sortOrder = sortOrder;
+    }
+
+    public void archive() {
+        this.archivedAt = OffsetDateTime.now();
     }
 }

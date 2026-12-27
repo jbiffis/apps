@@ -9,7 +9,11 @@ import java.util.UUID;
 
 public interface EventPropertyRepository extends JpaRepository<EventProperty, UUID> {
 
-    List<EventProperty> findByEventTypeIdOrderBySortOrderAsc(UUID eventTypeId);
+    // Archived (removed) fields are excluded here; only history hydration, which
+    // looks fields up by id, should see them.
+    List<EventProperty> findByArchivedAtIsNull();
 
-    Optional<EventProperty> findByEventTypeIdAndName(UUID eventTypeId, String name);
+    List<EventProperty> findByEventTypeIdAndArchivedAtIsNullOrderBySortOrderAsc(UUID eventTypeId);
+
+    Optional<EventProperty> findByEventTypeIdAndNameAndArchivedAtIsNull(UUID eventTypeId, String name);
 }
