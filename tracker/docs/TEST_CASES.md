@@ -198,9 +198,9 @@ reseeded by V7; same for `jeremy@biffis.com`). Both seeded rows have
 ## Epics 5–9 — Frontend ⏳ (acceptance criteria, fill in when built)
 
 - **Login screen:** unauthenticated visit to any path → `/tracker/login`; valid creds → home; logout clears JWT.
-- **Home:** greeting, 3 hero cards, "All trackers" grid (audience-filtered), "Today" feed, all from the logged-in user's data. Dark mode persists.
+- **Home:** greeting, 3 hero cards, "All trackers" grid (audience-filtered), "Today" feed, all from the logged-in user's data. Tap a Today entry → the same detail sheet as History (**Edit entry** / **Delete**; delete shows an Undo toast). No long-press actions anywhere. Dark mode persists.
 - **Entry:** each widget kind renders + saves; time chips work; 5s undo deletes the entry if tapped; "Save another" resets the form.
-- **History:** last 30 days grouped by day; tap → detail sheet with **Edit entry**. Edit opens on the entry's own time; Update (or Back) returns to the same place in History, including after "Load more", with the change shown and re-sorted if the time moved.
+- **History:** last 30 days grouped by day; tap → detail sheet with **Edit entry** and **Delete** (with Undo). Edit opens on the entry's own time; Update (or Back) returns to the same place in History, including after "Load more", with the change shown and re-sorted if the time moved.
 - **PWA:** installable; loads in light + dark.
 
 ---
@@ -238,7 +238,7 @@ Backend cases live in `CatalogControllerTest` (run with the suite). The rest are
 - "Add field" lists all 28 presets; picking one adds a row (name prefilled from the preset). Rename, toggle **Required**, reorder ▲▼, remove ✕. A tracker with zero fields is allowed (logs just a timestamp). Category mode hides the builder entirely.
 
 ### TC-CT.8 Edit mode: hide + restore (UI)
-- Long-press a Home tile → edit mode. Each tile gets a ✕ **hide** badge + ◀▶ move.
+- Tap **Edit** beside "All trackers" → edit mode. Each tile gets a ✕ **hide** badge + ◀▶ move.
 - Tapping ✕ hides the tile (optimistic `PUT /me/tracker-prefs/{slug} {hidden:true}`) and drops it into the **"Hidden (n)"** tray below the grid.
 - Tapping a tray item restores it (`{hidden:false}`) back into the grid.
 - **Done** persists the current order via `{sortOrder:i}` and exits. Reload: grid + hidden state match what was set. Hidden trackers also remain manageable per-leaf in the **Me** tab.

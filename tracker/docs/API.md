@@ -204,7 +204,7 @@ Replace an entry the caller owns (edit flow). Same body as `POST`; `occurredAt`/
 **Soft-delete** (Phase 2): sets `deleted_at` so the entry drops out of every read but the row survives. 204. 404 if the caller isn't the owner. Idempotent.
 
 ### `POST /logged-events/{id}/restore`
-Undo a soft-delete — clears `deleted_at`, keeping the same id/createdAt. Used by the Home long-press "undo" toast. Response 200: same shape as `POST`. 404 if the caller isn't the owner.
+Undo a soft-delete — clears `deleted_at`, keeping the same id/createdAt. Used by the "Undo" toast in Home and History. Response 200: same shape as `POST`. 404 if the caller isn't the owner.
 
 ## Me / preferences
 
