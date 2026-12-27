@@ -36,8 +36,8 @@ test('add a field to an existing tracker; old entries are untouched', async ({ p
   await expect(today.filter({ hasText: 'Amount:' })).toHaveCount(1)
 
   // Editing the old entry shows the field as not recorded and saves without it.
-  await today.filter({ hasText: 'first' }).click({ delay: 900 })
-  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await today.filter({ hasText: 'first' }).click()
+  await page.getByRole('button', { name: 'Edit entry' }).click()
   await expect(page.getByText('Not recorded · Add')).toBeVisible()
   await page.locator('textarea').first().fill('second')
   await page.getByRole('button', { name: 'Update' }).click()

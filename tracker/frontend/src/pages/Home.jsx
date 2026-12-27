@@ -4,7 +4,6 @@ import { getThemePref, resolveTheme, setThemePref } from '../theme.js'
 import { clearSession, getUser } from '../auth.js'
 import { api } from '../api.js'
 import { useApi } from '../hooks/useApi.js'
-import { useLongPress } from '../hooks/useLongPress.js'
 import { flattenLeaves } from '../lib/catalog.js'
 import { dimensionIndex, optionFormatter } from '../lib/units.js'
 import { greeting, dateLabel, timeLabel, summarizeOptions } from '../lib/format.js'
@@ -12,7 +11,6 @@ import AppShell from '../components/AppShell.jsx'
 import BottomNav from '../components/BottomNav.jsx'
 import TrackerPickerSheet from '../components/TrackerPickerSheet.jsx'
 import EntryDetail from '../components/EntryDetail.jsx'
-import ActionSheet from '../components/ActionSheet.jsx'
 import Toast from '../components/Toast.jsx'
 import { Sun, Logout, Plus, Close, DynamicIcon } from '../icons/index.jsx'
 
@@ -24,8 +22,7 @@ export default function Home() {
   const user = getUser()
   const [pref, setPref] = useState(getThemePref())
   const [sheet, setSheet] = useState(null)
-  const [selected, setSelected] = useState(null) // entry shown in the detail sheet (tap)
-  const [menuEntry, setMenuEntry] = useState(null) // entry with the Edit/Delete menu open (long-press)
+  const [selected, setSelected] = useState(null) // entry shown in the detail sheet
   const [notice, setNotice] = useState(null)
   const [order, setOrder] = useState(null) // slug[] of visible tiles while in edit mode
   const [hiddenEdits, setHiddenEdits] = useState(() => new Map()) // slug -> hidden, optimistic during edit
@@ -178,12 +175,15 @@ export default function Home() {
   }
 
   async function deleteEntry(e) {
+    setSelected(null)
     try {
       await api.del(`/logged-events/${e.id}`)
       hero.reload()
       today.reload()
       setNotice({ message: `Deleted ${e.eventType?.name || e.eventType?.slug}`, restore: e })
-    } catch { /* already gone */ }
+    } catch {
+      setNotice({ message: 'Couldn’t delete that entry' })
+    }
   }
 
   // Undo a delete by restoring the same (soft-deleted) row — preserves its id.
@@ -233,8 +233,10 @@ export default function Home() {
       <section className="mt-6 space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="font-display text-[15px] font-bold text-ink">All trackers</h2>
-          {reordering && (
+          {reordering ? (
             <button onClick={saveOrder} className="font-mono text-[11px] text-accent">Done</button>
+          ) : (!catalog.loading && !prefs.loading) && (
+            <button onClick={enterEdit} aria-label="Edit tracker layout" className="font-mono text-[11px] text-accent">Edit</button>
           )}
         </div>
         {catalog.loading ? (
@@ -285,7 +287,7 @@ export default function Home() {
         ) : (
           <div className="grid grid-cols-4 gap-3">
             {orderedTree.map((node) => (
-              <TrackerTile key={node.slug} node={node} onOpen={() => openTile(node)} onLongPress={enterEdit} />
+              <TrackerTile key={node.slug} node={node} onOpen={() => openTile(node)} />
             ))}
             <button onClick={() => newThing('')} className="flex select-none flex-col items-center gap-1.5">
               <span className="grid h-[54px] w-[54px] place-items-center rounded-2xl border border-dashed border-accent bg-surface text-accent">
@@ -310,7 +312,7 @@ export default function Home() {
         ) : today.data?.length ? (
           <ul className="space-y-2">
             {today.data.map((e) => (
-              <TodayRow key={e.id} entry={e} icon={iconBySlug[e.eventType?.slug]} formatOption={formatOption} onOpen={() => setSelected(e)} onMenu={() => setMenuEntry(e)} />
+              <TodayRow key={e.id} entry={e} icon={iconBySlug[e.eventType?.slug]} formatOption={formatOption} onOpen={() => setSelected(e)} />
             ))}
           </ul>
         ) : (
@@ -347,23 +349,13 @@ export default function Home() {
           icon={iconBySlug[selected.eventType?.slug]}
           formatValue={(o) => formatOption(selected.eventType?.slug, o)}
           onEdit={() => editEntry(selected)}
+          onDelete={() => deleteEntry(selected)}
           onClose={() => setSelected(null)}
         />
       )}
 
-      {menuEntry && (
-        <ActionSheet
-          title={menuEntry.eventType?.name || menuEntry.eventType?.slug}
-          actions={[
-            { label: 'Edit', onSelect: () => editEntry(menuEntry) },
-            { label: 'Delete', danger: true, onSelect: () => deleteEntry(menuEntry) },
-          ]}
-          onClose={() => setMenuEntry(null)}
-        />
-      )}
-
       {notice ? (
-        <Toast message={notice.message} onUndo={undoDelete} onDismiss={() => setNotice(null)} />
+        <Toast key={notice.restore?.id} message={notice.message} onUndo={notice.restore ? undoDelete : undefined} onDismiss={() => setNotice(null)} />
       ) : saved ? (
         <Toast message={`${saved.verb || 'Logged'} ${saved.name}`} onUndo={saved.undoable === false ? undefined : undoSave} onDismiss={clearSaved} />
       ) : null}
@@ -407,10 +399,9 @@ function CardSkeleton() {
   return <div className="qcard animate-pulse bg-surface-2" />
 }
 
-function TrackerTile({ node, onOpen, onLongPress }) {
-  const lp = useLongPress(onLongPress)
+function TrackerTile({ node, onOpen }) {
   return (
-    <button {...lp} onClick={onOpen} className="flex select-none flex-col items-center gap-1.5">
+    <button onClick={onOpen} className="flex select-none flex-col items-center gap-1.5">
       <span className="grid h-[54px] w-[54px] place-items-center rounded-2xl border border-line bg-surface text-ink-2">
         <DynamicIcon name={node.icon} size={24} />
       </span>
@@ -419,13 +410,11 @@ function TrackerTile({ node, onOpen, onLongPress }) {
   )
 }
 
-function TodayRow({ entry, icon, formatOption, onOpen, onMenu }) {
-  const lp = useLongPress(onMenu)
+function TodayRow({ entry, icon, formatOption, onOpen }) {
   const sub = summarizeOptions(entry.options, (o) => formatOption(entry.eventType?.slug, o)) || entry.note
   return (
     <li>
       <button
-        {...lp}
         onClick={onOpen}
         className="flex w-full select-none items-center gap-3 rounded-2xl border border-line bg-surface px-3 py-2.5 text-left"
       >

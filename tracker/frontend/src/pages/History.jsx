@@ -7,6 +7,7 @@ import { flattenLeaves } from '../lib/catalog.js'
 import { dimensionIndex, optionFormatter } from '../lib/units.js'
 import { dayKey, dayHeading, timeLabel, summarizeOptions } from '../lib/format.js'
 import EntryDetail from '../components/EntryDetail.jsx'
+import Toast from '../components/Toast.jsx'
 import { Back, DynamicIcon } from '../icons/index.jsx'
 
 const WINDOW_DAYS = 30
@@ -22,6 +23,7 @@ const newestFirst = (a, b) => new Date(b.occurredAt) - new Date(a.occurredAt)
 export default function History() {
   const navigate = useNavigate()
   const [selected, setSelected] = useState(null)
+  const [notice, setNotice] = useState(null) // { message, restore? } toast after a delete
   const [resumed] = useState(() => (resume && resume.user === getUser()?.email ? resume : null))
   const [events, setEvents] = useState(resumed?.events ?? [])
   const [cursor, setCursor] = useState(resumed?.cursor ?? null)
@@ -57,6 +59,29 @@ export default function History() {
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
   }, [basePath, resumed])
+
+  async function deleteEntry(e) {
+    setSelected(null)
+    try {
+      await api.del(`/logged-events/${e.id}`)
+      setEvents((prev) => prev.filter((x) => x.id !== e.id))
+      setNotice({ message: `Deleted ${e.eventType?.name || e.eventType?.slug}`, restore: e })
+    } catch {
+      setNotice({ message: 'Couldn’t delete that entry' })
+    }
+  }
+
+  async function undoDelete() {
+    const e = notice?.restore
+    setNotice(null)
+    if (!e) return
+    try {
+      await api.post(`/logged-events/${e.id}/restore`)
+      setEvents((prev) => [...prev, e].sort(newestFirst))
+    } catch {
+      setNotice({ message: 'Couldn’t restore that entry' })
+    }
+  }
 
   function editEntry(e) {
     resume = { user: getUser()?.email, events, cursor, basePath, editedId: e.id, scrollY: window.scrollY }
@@ -175,8 +200,14 @@ export default function History() {
           icon={iconBySlug[selected.eventType?.slug]}
           formatValue={(o) => formatOption(selected.eventType?.slug, o)}
           onEdit={() => editEntry(selected)}
+          onDelete={() => deleteEntry(selected)}
           onClose={() => setSelected(null)}
         />
+      )}
+
+      {notice && (
+        <Toast key={notice.restore?.id} message={notice.message}
+          onUndo={notice.restore ? undoDelete : undefined} onDismiss={() => setNotice(null)} />
       )}
     </div>
   )

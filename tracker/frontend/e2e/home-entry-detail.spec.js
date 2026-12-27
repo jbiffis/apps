@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { login } from './helpers.js'
 
-test('Today: tap opens the detail sheet, long-press still opens the menu', async ({ page }) => {
+test('Today: tap an entry to edit or delete it, with undo', async ({ page }) => {
   await login(page)
   const note = `home-${Date.now()}`
   await page.evaluate(async (note) => {
@@ -25,8 +25,34 @@ test('Today: tap opens the detail sheet, long-press still opens the menu', async
   // Back on Home with the change showing.
   await expect(page.getByRole('heading', { name: 'All trackers' })).toBeVisible()
   const edited = page.getByRole('listitem').filter({ hasText: `${note}-edited` })
-  await edited.click({ delay: 900 })
-  await expect(detail).toHaveCount(0)
-  await page.getByRole('button', { name: 'Delete', exact: true }).click()
+  await edited.click()
+  await detail.getByRole('button', { name: 'Delete' }).click()
   await expect(edited).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(edited).toHaveCount(1)
+
+  // Same panel in History.
+  await page.goto('history')
+  await edited.click()
+  await detail.getByRole('button', { name: 'Delete' }).click()
+  await expect(edited).toHaveCount(0)
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await expect(edited).toHaveCount(1)
+  await edited.click()
+  await detail.getByRole('button', { name: 'Delete' }).click()
+  await expect(edited).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'History' })).toBeVisible()
+  await expect(page.getByText('Loading…')).toHaveCount(0)
+  await expect(edited).toHaveCount(0)
+})
+
+test('tracker layout: Edit button hides and restores a tile', async ({ page }) => {
+  await login(page)
+  await page.getByRole('button', { name: 'Edit tracker layout' }).click()
+  await page.getByRole('button', { name: 'Hide Journal' }).click()
+  await page.getByRole('button', { name: 'Restore Journal' }).click()
+  await expect(page.getByRole('button', { name: 'Hide Journal' })).toBeVisible()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByRole('button', { name: 'Journal', exact: true })).toBeVisible()
 })

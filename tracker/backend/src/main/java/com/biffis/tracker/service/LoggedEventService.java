@@ -197,7 +197,7 @@ public class LoggedEventService {
         }
     }
 
-    /** Undo a soft-delete (Home long-press undo). Another user's id → not found. */
+    /** Undo a soft-delete (the undo toast). Another user's id → not found. */
     @Transactional
     public LoggedEventView restore(UUID id) {
         LoggedEvent e = events.findByIdAndUserId(id, CurrentUser.id())

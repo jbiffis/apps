@@ -1,9 +1,9 @@
 import { dayHeading, timeLabel } from '../lib/format.js'
 import { Close, DynamicIcon } from '../icons/index.jsx'
 
-// Bottom sheet with one logged entry's full details and an Edit button. Shared
+// Bottom sheet with one logged entry's full details and Edit / Delete. Shared
 // by History and Home's Today feed.
-export default function EntryDetail({ entry, icon, formatValue, onEdit, onClose }) {
+export default function EntryDetail({ entry, icon, formatValue, onEdit, onDelete, onClose }) {
   return (
     <div className="fixed inset-0 z-30 mx-auto max-w-[480px]" role="dialog" aria-modal="true" aria-label="Entry detail">
       <button aria-label="Close" onClick={onClose} className="absolute inset-0 h-full w-full bg-black/40" />
@@ -45,10 +45,16 @@ export default function EntryDetail({ entry, icon, formatValue, onEdit, onClose 
           </div>
         )}
 
-        <button onClick={onEdit}
-          className="mt-4 w-full rounded-[14px] border border-line bg-bg px-4 py-3 font-display text-[14px] font-bold text-ink">
-          Edit entry
-        </button>
+        <div className="mt-4 flex gap-2">
+          <button onClick={onDelete}
+            className="flex-1 rounded-[14px] border border-line bg-bg px-4 py-3 font-display text-[14px] font-bold text-warn">
+            Delete
+          </button>
+          <button onClick={onEdit}
+            className="flex-1 rounded-[14px] border border-line bg-bg px-4 py-3 font-display text-[14px] font-bold text-ink">
+            Edit entry
+          </button>
+        </div>
       </div>
     </div>
   )
