@@ -233,7 +233,7 @@ export default function Home() {
   return (
     <AppShell bar={bar} nav={<BottomNav active="home" onSelect={(k) => { if (k === 'log') openFab(); else if (k === 'me') navigate('/me'); else if (k === 'stats') navigate('/stats') }} />}>
       {/* Hero cards */}
-      <section className="grid grid-cols-3 gap-2">
+      <section aria-label="Highlights" className="hero-row">
         {current.map((p) => (
           <PrescriptionCard key={p.id} prescription={p} now={now} onClick={() => logTracker(p.tracker.slug)} />
         ))}
@@ -381,7 +381,7 @@ function HeroCard({ card, primary, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`qcard flex w-full flex-col justify-between text-left ${primary ? 'qcard-primary' : ''}`}
+      className={`qcard flex flex-col justify-between text-left ${primary ? 'qcard-primary' : ''}`}
       style={primary ? { boxShadow: '0 10px 24px -12px var(--accent-deep)' } : undefined}
     >
       <div className="flex items-start justify-between">

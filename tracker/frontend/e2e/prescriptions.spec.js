@@ -74,6 +74,27 @@ test('add a prescription, log a dose from its Home card, see the next window', a
   await expect(card).toContainText('Next')
 })
 
+test('hero cards stay on one line and scroll sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const slug of ['tylenol', 'claritin', 'reactine']) {
+    await call(page, 'POST', '/prescriptions', {
+      eventTypeSlug: slug, doseMin: 1, doseMax: 1, doseUnit: 'tablet', timesPerDay: 1, startDate: '2026-01-01',
+    })
+  }
+  await page.goto('./')
+  const cards = page.getByRole('region', { name: 'Highlights' }).getByRole('button')
+  await expect(cards).toHaveCount(5)
+  const boxes = await cards.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()))
+  expect(new Set(boxes.map((b) => b.top)).size).toBe(1)
+  expect(new Set(boxes.map((b) => Math.round(b.width))).size).toBe(1)
+  expect(boxes[2].right).toBeLessThanOrEqual(390) // three fit
+  await expect(cards.last()).not.toBeInViewport()
+  await cards.last().scrollIntoViewIfNeeded()
+  await expect(cards.last()).toBeInViewport({ ratio: 1 })
+  // The page itself must not scroll sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
+})
+
 test('fill in from label text, then confirm and edit', async ({ page }) => {
   const name = `Med ${Date.now()}`
   await newMedication(page, name)

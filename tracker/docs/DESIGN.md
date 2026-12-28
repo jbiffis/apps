@@ -91,6 +91,7 @@ Letter-spacing `-0.01em` to `-0.02em` on display sizes.
 
 ### Cards
 - `qcard` — hero card. 20px radius, `--surface` bg, `--line` border, 14px 12px padding, min-height 148px.
+- Home row (`hero-row`): one line, three cards fit across, more scroll sideways.
 - `qcard.primary` — gradient `160deg, --accent → --accent-deep`, white text. Used for the most actionable hero (e.g. Medication when meds are pending).
 - `qcard.highlight` — used post-save: `--accent` border + `--accent-2` glow ring.
 - Inner stack: icon (34px rounded square) → `.mid` block (name + value + sub) → progress `track` (5px pill).
